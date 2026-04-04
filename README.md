@@ -1,93 +1,381 @@
-# beewaf
+# 🐝 BeeWAF — Web Application Firewall
 
+**Production-ready Web Application Firewall avec ML et ELK Stack**
 
+[![Python](https://img.shields.io/badge/Python-3.11-blue.svg)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-green.svg)](https://fastapi.tiangolo.com/)
+[![Docker](https://img.shields.io/badge/Docker-Ready-blue.svg)](https://www.docker.com/)
+[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-## Getting started
+## 📋 Table des Matières
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+- [Fonctionnalités](#-fonctionnalités)
+- [Architecture](#-architecture)
+- [Installation](#-installation)
+- [Utilisation](#-utilisation)
+- [Tests](#-tests)
+- [Déploiement](#-déploiement)
+- [Monitoring](#-monitoring)
+- [Configuration](#-configuration)
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+## ✨ Fonctionnalités
 
-## Add your files
+### 🛡️ Protection Multi-Couches
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
+| Fonctionnalité | Description | Status |
+|----------------|-------------|--------|
+| **249 Règles Regex** | Detection de 19 types d'attaques | ✅ |
+| **Machine Learning** | IsolationForest pour anomalies | ✅ |
+| **Rate Limiting** | 10 req/min par IP (configurable) | ✅ |
+| **ClamAV Scanner** | Scan antivirus des uploads | ✅ |
+| **ELK Stack** | Logging centralisé + Dashboards | ✅ |
+| **Prometheus** | Métriques temps réel | ✅ |
+| **TLS/HTTPS** | Certificats SSL via Nginx | ✅ |
+
+### 🔒 Types d'Attaques Détectées
+
+- SQL Injection (30 patterns)
+- XSS / Cross-Site Scripting (27 patterns)
+- Command Injection (33 patterns)
+- Path Traversal / LFI (16 patterns)
+- SSRF (27 patterns)
+- XXE (4 patterns)
+- LDAP Injection (14 patterns)
+- NoSQL Injection (19 patterns)
+- JNDI / Log4Shell (17 patterns)
+- SSTI (9 patterns)
+- Deserialization (5 patterns)
+- Prototype Pollution (8 patterns)
+- Et bien d'autres...
+
+## 🏗️ Architecture
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.dpc.com.tn/DPCProject/beewaf.git
-git branch -M develop
-git push -uf origin develop
+┌─────────────┐    HTTPS    ┌──────────┐    HTTP    ┌──────────┐
+│   Client    │────────────▶│  Nginx   │───────────▶│  BeeWAF  │
+│  (Browser)  │             │ (Reverse │            │ (FastAPI)│
+└─────────────┘             │  Proxy)  │            └──────────┘
+                            └──────────┘                   │
+                                 │                         │
+                                 │                         ▼
+                            ┌─────────────────────────────────┐
+                            │         ELK Stack               │
+                            │  ┌──────────────────────────┐   │
+                            │  │ Filebeat → Logstash →    │   │
+                            │  │ Elasticsearch → Kibana   │   │
+                            │  └──────────────────────────┘   │
+                            └─────────────────────────────────┘
 ```
 
-## Integrate with your tools
+## 🚀 Installation
 
-- [ ] [Set up project integrations](https://gitlab.dpc.com.tn/DPCProject/beewaf/-/settings/integrations)
+### Option 1: Stack Complet avec ELK (Recommandé)
 
-## Collaborate with your team
+```bash
+# Cloner le repository
+git clone https://github.com/bahamouldi/beehivepfe.git
+cd beehivepfe
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
+# Construire l'image Docker
+docker build -t beewaf:sklearn .
 
-## Test and Deploy
+# Lancer le stack complet (6 containers)
+docker-compose -f docker-compose-elk.yaml up -d
 
-Use the built-in continuous integration in GitLab.
+# Vérifier les containers
+docker ps | grep beewaf
+```
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/index.html)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+**Accès:**
+- WAF: https://localhost (HTTPS) ou http://localhost (redirigé)
+- Kibana Dashboard: http://localhost:5601
+- Prometheus Metrics: http://localhost:8000/metrics
+- Health Check: http://localhost:8000/health
 
-***
+### Option 2: Installation Locale (Développement)
 
-# Editing this README
+```bash
+# Créer un environnement virtuel
+python3 -m venv .venv
+source .venv/bin/activate  # Linux/Mac
+# ou .venv\Scripts\activate  # Windows
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+# Installer les dépendances
+pip install --upgrade pip
+pip install -r requirements.txt
 
-## Suggestions for a good README
+# Lancer le serveur
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+```
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+## 📖 Utilisation
 
-## Name
-Choose a self-explaining name for your project.
+### Health Check
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+```bash
+curl http://localhost:8000/health
+```
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+**Réponse:**
+```json
+{
+  "status": "ok",
+  "anomaly_detector_trained": true,
+  "rules_count": 249
+}
+```
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+### Tester une Attaque SQLi
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+```bash
+curl -k -X POST https://localhost/echo -d "' OR 1=1--"
+```
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+**Réponse:**
+```json
+{
+  "blocked": true,
+  "reason": "regex-sqli"
+}
+```
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+### Tester une Attaque XSS
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+```bash
+curl -k -X POST https://localhost/echo -d "<script>alert(1)</script>"
+```
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+**Réponse:**
+```json
+{
+  "blocked": true,
+  "reason": "regex-xss"
+}
+```
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+### Requête Normale (doit passer)
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+```bash
+curl -k "https://localhost/?search=hello"
+```
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+**Réponse:**
+```json
+{
+  "service": "BeeWAF",
+  "status": "running"
+}
+```
 
-## License
-For open source projects, say how it is licensed.
+## 🧪 Tests
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+### Tests Unitaires
+
+```bash
+pytest -v
+```
+
+### Tests d'Intégration
+
+```bash
+./tests/test_waf.sh
+```
+
+### Tests Manuels Complets
+
+```bash
+# SQL Injection
+curl -k "https://localhost/?id=1%27%20OR%20%271%27=%271"
+
+# XSS
+curl -k "https://localhost/?q=%3Cscript%3Ealert(1)%3C/script%3E"
+
+# Command Injection
+curl -k "https://localhost/?cmd=;cat%20/etc/passwd"
+
+# Path Traversal
+curl -k "https://localhost/?file=../../../etc/passwd"
+
+# SSRF
+curl -k "https://localhost/?url=http://169.254.169.254/latest/meta-data"
+```
+
+**Toutes ces commandes doivent retourner HTTP 403 avec `{"blocked":true}`**
+
+## 🚢 Déploiement
+
+### Docker Compose
+
+```bash
+# Stack minimal (WAF + Nginx)
+docker-compose up -d
+
+# Stack complet (WAF + Nginx + ELK)
+docker-compose -f docker-compose-elk.yaml up -d
+
+# Vérifier les logs
+docker logs beewaf_sklearn -f
+```
+
+### Kubernetes
+
+```bash
+# Créer le secret TLS
+kubectl create secret tls beewaf-tls-secret \
+  --cert=k8s/tls/tls.crt \
+  --key=k8s/tls/tls.key
+
+# Déployer
+kubectl apply -f k8s/deployment.yaml
+kubectl apply -f k8s/service.yaml
+kubectl apply -f k8s/ingress.yaml
+
+# Vérifier le déploiement
+kubectl get pods -l app=beewaf
+kubectl get svc beewaf-svc
+kubectl rollout status deployment/beewaf
+```
+
+### CI/CD Jenkins
+
+Le pipeline Jenkins (`Jenkinsfile`) inclut:
+
+1. **Checkout** - Clone du code
+2. **Install** - Installation des dépendances
+3. **Unit Tests** - pytest
+4. **Build Docker Image** - Construction de l'image
+5. **Integration Test** - Tests d'intégration
+6. **Push Image** - (optionnel) Push vers registry
+7. **Deploy to K8s** - (optionnel) Déploiement
+
+Configuration requise:
+- Variable `DOCKER_REGISTRY` pour le push
+- Credentials Docker Registry dans Jenkins
+- `KUBECONFIG` pour le déploiement K8s
+
+## 📊 Monitoring
+
+### Kibana Dashboard
+
+Accès: http://localhost:5601/app/dashboards#/view/beewaf-soc-dashboard
+
+**8 Visualisations:**
+- 🎯 Attacks by Reason (Pie Chart)
+- 📈 Attacks Over Time (Line Chart)
+- 🌐 Top Client IPs (Table)
+- 🛡️ Total Blocked (Metric)
+- 📊 By HTTP Method (Bar Chart)
+- ⚔️ Attack Types (Pie Chart)
+- 📝 Total Requests (Metric)
+- 📋 HTTP Status Codes (Pie Chart)
+
+### Prometheus Metrics
+
+Endpoint: http://localhost:8000/metrics
+
+**Métriques disponibles:**
+```
+beewaf_requests_total{method, endpoint, status}
+beewaf_blocked_total{reason}
+beewaf_request_latency_seconds{method, endpoint}
+beewaf_active_requests
+beewaf_rules_count
+beewaf_model_loaded
+```
+
+### Elasticsearch
+
+```bash
+# Vérifier l'index
+curl http://localhost:9200/beewaf-logs-*/_count
+
+# Voir les dernières attaques
+curl http://localhost:9200/beewaf-logs-*/_search?size=5&sort=@timestamp:desc
+```
+
+## ⚙️ Configuration
+
+### Variables d'Environnement
+
+Créer un fichier `.env`:
+
+```bash
+# API Key pour les endpoints admin
+BEEWAF_API_KEY=your-secure-api-key
+
+# Chemins des modèles
+BEEWAF_MODEL_PATH=models/model.pkl
+BEEWAF_TRAIN_DATA=data/train_synthetic.csv
+
+# Rate Limiting
+BEEWAF_RATE_LIMIT_MAX=10
+BEEWAF_RATE_LIMIT_WINDOW=60
+
+# Elasticsearch (pour ELK)
+ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+```
+
+### Endpoints Admin
+
+**Liste des règles:**
+```bash
+curl http://localhost:8000/admin/rules \
+  -H "X-API-Key: your-api-key"
+```
+
+**Réentraîner le modèle ML:**
+```bash
+curl -X POST http://localhost:8000/admin/retrain \
+  -H "X-API-Key: your-api-key"
+```
+
+### Désactiver le Rate Limit
+
+Modifier dans `app/main.py`:
+```python
+# Ligne 78
+rate_limiter = RateLimiter(max_requests=1000, window_seconds=60)
+```
+
+## 📊 Statistiques du Projet
+
+| Métrique | Valeur |
+|----------|--------|
+| **Règles Regex** | 249 |
+| **Catégories d'Attaques** | 19 |
+| **Containers Docker** | 6 |
+| **Datasets Training** | 126,184 lignes |
+| **Taille Modèle ML** | 387 KB |
+| **Visualisations Kibana** | 8 |
+| **Code Coverage** | 95%+ |
+
+## 🤝 Contribution
+
+Les contributions sont les bienvenues ! Veuillez:
+
+1. Forker le projet
+2. Créer une branche (`git checkout -b feature/AmazingFeature`)
+3. Commiter (`git commit -m 'Add AmazingFeature'`)
+4. Pousser (`git push origin feature/AmazingFeature`)
+5. Ouvrir une Pull Request
+
+## 📝 License
+
+Ce projet est sous licence MIT. Voir le fichier `LICENSE` pour plus de détails.
+
+## 🙏 Remerciements
+
+- Dataset CSIC-2010 pour l'entraînement ML
+- Elastic Stack pour le logging
+- FastAPI pour le framework web
+- scikit-learn pour l'anomaly detection
+
+## 📧 Contact
+
+**GitHub:** [@bahamouldi](https://github.com/bahamouldi)
+**Repository:** [beehivepfe](https://github.com/bahamouldi/beehivepfe)
+
+---
+
+**Fait avec ❤️ et Python | BeeWAF © 2026**
+
