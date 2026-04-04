@@ -1,0 +1,12 @@
+version: '3.8'
+
+services:
+  beewaf:
+    image: beewaf:sklearn
+    environment:
+      - BEEWAF_RATE_LIMIT_MAX=200000
+      - BEEWAF_RATE_LIMIT_WINDOW=60
+      - BEEWAF_DDOS_RPM_LIMIT=100000
+      - BEEWAF_DDOS_THROTTLE_MODE=block
+    ports:
+      - "8000:8000"

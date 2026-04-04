@@ -1,0 +1,131 @@
+========================================================================
+PRÉSENTATION BEEWAF - DISCOURS POUR SOUTENANCE (25 DIAPOS)
+========================================================================
+Ce fichier contient exactement ce que vous devez dire (le "script" ou l'orateur) 
+pour chaque slide lors de votre présentation académique/professionnelle.
+
+--------------------------------------------------
+DISCOURS DIAPO 1 : Page de Garde
+--------------------------------------------------
+"Bonjour à toutes et à tous. Je suis honoré de vous présenter aujourd'hui le fruit de mon travail de fin d'études : le projet BeeWAF. Il s’agit de la nouvelle génération de Pare-feu Applicatif Web, un outil de cyberdéfense pensé pour protéger les infrastructures cloud-natives des entreprises les plus exigeantes."
+
+--------------------------------------------------
+DISCOURS DIAPO 2 : Contexte et Problématique
+--------------------------------------------------
+"Pour comprendre pourquoi BeeWAF a été créé, regardons le paysage actuel de la cybersécurité. Aujourd’hui, les applications web ne sont plus de simples pages HTML, ce sont des réseaux complexes d'APIs et de microservices, ce qui multiplie la surface d'attaque. Face à des menaces polymorphes, aux attaques Zero-Day et aux armées de botnets automatisés, les WAF traditionnels, basés presque exclusivement sur des signatures statiques, sont devenus obsolètes et se font contourner trop facilement. Il fallait changer d'approche."
+
+--------------------------------------------------
+DISCOURS DIAPO 3 : Notre Solution : BeeWAF
+--------------------------------------------------
+"C'est ainsi qu'est né BeeWAF. Ce projet est un WAF d'entreprise développé intégralement en Python asynchrone avec le framework FastAPI. Sa caractéristique principale est qu'il opère en reverse proxy transparent, mais il ne se contente pas de regarder des mots-clés. L'architecture de BeeWAF intègre une véritable ligne d'assemblage de défense, composée de 24 moteurs de sécurité exécutés séquentiellement, allant du filtrage réseau jusqu'à l'Intelligence Artificielle. Le tout, intégré nativement pour Kubernetes."
+
+--------------------------------------------------
+DISCOURS DIAPO 4 : Architecture Globale du Système
+--------------------------------------------------
+"Plongeons dans l'architecture. Le WAF s'intègre comme point de contrôle central dans un cluster Kubernetes Haute Disponibilité (réparti sur nos masters et workers). Le trafic entre par le HAProxy public, est transféré au contrôleur d'Ingress Nginx, puis intercepte notre pod BeeWAF. C'est à cet instant précis que la requête est analysée, puis soit bloquée si malveillante, soit distribuée dynamiquement vers nos backends métiers comme IDTS ou Kairos."
+
+--------------------------------------------------
+DISCOURS DIAPO 5 : Le Pipeline de Sécurité
+--------------------------------------------------
+"Ce graphique représente la force de BeeWAF : le pipeline en 24 étapes. Imaginez ce pipeline comme un tamis à mailles de plus en plus fines. Les 10 premières étapes nettoient le trafic brut et évitent qu'on inonde le serveur (DDoS). Les étapes du milieu s'occupent d'enlever les masques des attaquants (le désobscurcissement) et de valider les API. Et les dernières étapes lâchent notre IA et nos expressions régulières sur le contenu. Et même au moment où le serveur renvoie la réponse, BeeWAF vérifie qu'aucun secret n'a fuité avec ses modules post-processeurs."
+
+--------------------------------------------------
+DISCOURS DIAPO 6 : Couche 1 - Protocole et Contournements
+--------------------------------------------------
+"La première mission d'un WAF est que l'attaquant ne puisse pas tricher avec le protocole HTTP lui-même. BeeWAF impose une conformité stricte aux RFCs d'Internet. Par exemple, il nous protège contre les attaques de 'HTTP Request Smuggling', une technique où l'attaquant glisse une requête invisible dans une autre en jouant sur les en-têtes Transfer-Encoding. Nous aséptisons également les chemins pour bloquer instantanément les 'Path Traversal'."
+
+--------------------------------------------------
+DISCOURS DIAPO 7 : Couche 2 - Le Moteur de Désobscurcissement
+--------------------------------------------------
+"Une technique majeure des pirates est d'encoder leur charge malveillante pour tromper les filtres. Avec notre module Evasion Detector, avant même de rechercher un comportement suspect, BeeWAF fait passer le contenu par 18 couches de décodages : décodage Hex, Base64, manipulations Unicode et entités HTML. Si un payload est dissimulé à l'intérieur d'un triple url-encode, BeeWAF le rendra lisible pour l'analyser sereinement."
+
+--------------------------------------------------
+DISCOURS DIAPO 8 : Couche 3 - Le Moteur Regex Hybride
+--------------------------------------------------
+"Une fois le texte clair, notre moteur d'expression régulière entre en action. BeeWAF intègre plus de 2500 signatures d'attaques ultra-optimisées couvrant la totalité du TOP 10 de l'OWASP (comme les injections SQL, XSS, Exécution de commandes). Pour que ces milliers de règles ne ralentissent pas l'application de production, la base est dédupliquée en RAM et optimisée par des algorithmes de filtrage très performants que nous verrons plus loin."
+
+--------------------------------------------------
+DISCOURS DIAPO 9 : Couche 4 - Machine Learning (IA)
+--------------------------------------------------
+"Mais les signatures ne bloquent que les attaques de niveau conventionnel. Pour aller plus loin, j'ai introduit l'Intelligence Artificielle. Le requêtes passent dans 3 modèles asynchrones, notamment des arbres Random Forest et de l'IsolationForest. Le WAF extrait 35 caractéristiques du comportement web en 2 millisecondes. S'il remarque que la façon dont les paramètres sont construits est anormale par rapport à notre Dataset de référence CSIC 2010 et Kaggle, il bloque l'anomalie, même s'il n'existe aucune signature."
+
+--------------------------------------------------
+DISCOURS DIAPO 10 : Couche 5 - Détection "Zero-Day"
+--------------------------------------------------
+"Qu'en est-il d'une attaque fraîchement codée ce matin, la Zero-Day ? Pour contrecarrer cela, BeeWAF possède un moteur d'Analyse Heuristique. Il calcule une chose mathématique appelée l'l'Entropie de Shannon, c'est-à-dire le 'désordre' du texte. Si un attaquant injecte un code compilé, un Shellcode polymorphe, l'entropie et la densité de symboles spéciaux vont crever le plafond de la normale web, et BeeWAF fermera la porte immédiatement."
+
+--------------------------------------------------
+DISCOURS DIAPO 11 : Protection Anti-Bot Intelligente
+--------------------------------------------------
+"Plus de 30% du trafic web actuel sont des robots malveillants. Contrairement aux WAF classiques qui lisent un idiot User-Agent, notre Bot Detector utilise de la contre-ingénierie. Je génère des 'honeypots' CSS c'est-à-dire des pièges invisibles à l'écran humain. Le robot va cliquer dessus et se faire bannir. Dans les environnements critiques, le WAF va même jusqu'à envoyer un challenge mathématique JavaScript pur en tâche de fond que seul un vrai navigateur Chrome ou Firefox peut résoudre."
+
+--------------------------------------------------
+DISCOURS DIAPO 12 : Protection DDoS Applicative (L7)
+--------------------------------------------------
+"Mais que se passe-t-il si un attaquant légitime sature le serveur (DDoS L7) ? BeeWAF maintient un système de limitation dynamique appelé Rate Limiting à Fenêtre Glissante. S'il détecte une attaque très vicieuse qualifiée de 'Slowloris' (où l'attaquant fait exprès d'envoyer sa requête très très lentement pour épuiser le serveur K8s), le protecteur Anti-DDoS coupe la connexion ou injecte un délai punitif à son adresse IP."
+
+--------------------------------------------------
+DISCOURS DIAPO 13 : Sécurité Avancée des APIs
+--------------------------------------------------
+"L'application gère aussi bien des sites web que des APIs Rest ou GraphQL. Ce module protège contre la surcharge structurelle. Par exemple, avec la protection API, le firewall va bloquer automatiquement JSON Bomb ou XML Billion Laughs : c'est un payload récursif très lourd conçu pour crasher le backend par manque de mémoire (out of memory). Il détecte également les comportements BOLA, où un profil curieux scanne les IDs des utilisateurs de 1 à 1000."
+
+--------------------------------------------------
+DISCOURS DIAPO 14 : Gestion des Sessions et Anti-CSRF
+--------------------------------------------------
+"Le problème suivant est l'usurpation d'identité (le vol de cookies ou de tokens). L'engine SessionTracker inspecte les JWTs pour vérifier s'ils ont expiré ou si un attaquant a forcé l'algorithme à 'None'. Surtout, pour lutter contre le bourrage de cookies, BeeWAF va crypter dynamiquement chaque cookie sensible via une clé HMAC, interdisant à la victime ou à l'attaquant côté navigateur web d'altérer des variables d'état (Tampering)."
+
+--------------------------------------------------
+DISCOURS DIAPO 15 : Corrélation & Threat Intelligence
+--------------------------------------------------
+"Avoir isolé chaque requête est bien, faire le lien entre elles est l'apanage d'un SOC de grande classe (Security Operations Center). BeeWAF embarque un Moteur de Corrélation d'Attaques de classe Enterprise. Il utilise les Frameworks MITRE ATT&CK et la Cyber Kill Chain. Si pendant une heure il voit la même IP tester des ports inaccessibles, puis injecter un SQLi et finir par chercher à envoyer une coquille vide, le moteur va lier ces micro-événements, déduire qu'il s'agit d'un scénario de 'campagne prolongée' et bannir cette IP globalement."
+
+--------------------------------------------------
+DISCOURS DIAPO 16 : Virtual Patching Dynamique
+--------------------------------------------------
+"Imaginez qu'une grave vulnérabilité Zero-Day publique éclate le vendredi soir, comme ça a été le cas pour la triste affaire de Log4Shell. L'équipe de développement dort ou est en week-end et le code backend est en danger de mort. BeeWAF dispose d'un Virtual Patching Engine. Via l'API, les équipes infra injectent le masque d'atténuation. En une seconde, le firewall rejette le nouveau code dangereux, empêchant l'exploitation de la CVE sans nécessiter la moindre modification ou la mise hors-ligne de votre application métier."
+
+--------------------------------------------------
+DISCOURS DIAPO 17 : Conformité et Reporting
+--------------------------------------------------
+"Pour une entreprise moderne, protéger, ce n'est pas suffisant ; il faut prouver qu'on protège. (La Compliance). Le Compliance Engine map automatiquement les attaques bloquées à 7 grandes normes industrielles, dont le RGPD en Europe, la conformité de carte bancaire PCI-DSS, et le classement de l'ENISA/OWASP 10. D'un simple appel sur nos endpoints, l'officier de la sécurité (le DSI/RSSI) obtient le rapport complet et le tampon 'audit ready'."
+
+--------------------------------------------------
+DISCOURS DIAPO 18 : Post-Processing : DLP (Fuite de Données)
+--------------------------------------------------
+"Tournons-nous vers ce qui s'échappe de nos serveurs. Le concept de 'Data Leak Prevention' (DLP) intervient quand l'attaquant a réussi à exploiter la DB malgrés tout, disons lors d'un bug système, ou si un développeur a oublié des clés en prod. Le WAF de Bee, même si sa mission principale est Ingress, intercepte également le flux Egress entrant de l'API. S'il renifle un format correspondant à l'algorithme de LUHN (donc un N° Visa/Mastercard valide), il l'éliminera par des étoiles '****' garantissant l'invincibilité face à une data-exfiltration naïve."
+
+--------------------------------------------------
+DISCOURS DIAPO 19 : Post-Processing : Response Cloaking
+--------------------------------------------------
+"Lorsqu'une erreur 500 ou un Crash Java/Python se produit, les applications ont tendance à paniquer et déballer la moitié de leur Stack Trace sur le frontend avec des répertoires systèmes. (Response Cloaking). BeeWAF utilise jusqu'à 20 règles regex de masquage de fuites en enlevant les en-têtes bavards comme « X-Powered-By PHP » pour rendre votre système 'aveugle' face aux Scanners (Nmap / Nikto) et aux hackers essayant de déterminer par erreur des versions exploitables de votre tech stack."
+
+--------------------------------------------------
+DISCOURS DIAPO 20 : Performances et Optimisation
+--------------------------------------------------
+"Faire 24 traitements exhaustifs, avec du Machine Learning, la question logique qui se pose est : cela ne va-t-il pas tuer les performances temps réel de l'application ? Pour contrer ça, j'ai optimisé BeeWAF grâce aux mathématiques. L'usage de structures de données poussées comme les 'Bloom Filters' et le Cache LRU font que, si une requête est perçue sûre de manière prouvée, elle traverse l'ensemble en évitant des boucles O(N) coûteuses. Le ping du backend sous une charge modérée subit moins de 2 millisecondes (ms) de latence injectée."
+
+--------------------------------------------------
+DISCOURS DIAPO 21 : Pipeline CI/CD (DevSecOps)
+--------------------------------------------------
+"Côté culture d'entreprise, BeeWAF est né d'une vision très orientée 'DevSecOps'. Nos opérations sont intégrées à un pipeline Jenkins continu de 9 étapes. Dès qu'un Git push contenant du code ou une nouvelle expression malveillante à bannir est amorcé sur le WAF, une analyse statique (SAST Bandit, Safety) défile. Ensuite notre pipeline Docker procède au build en intégrant directement la compilation et l'entraînement de notre intelligence Artificielle (ML). Trivy fait le scan anti-corruption de l'image de Linux Alpine ; c'est un pipeline blindé."
+
+--------------------------------------------------
+DISCOURS DIAPO 22 : GitOps et Kubernetes
+--------------------------------------------------
+"Et comme approche infrastructure, l'image sécurisée et hébergée du BeeWAF doit arriver aux clusters K8s de la manière la plus sûre possible. J'ai configuré ArgoCD suivant la méthodologie 'GitOps'. Le cluster se synchronise naturellement. Pas d'intervention humaine dans les pods ; si on fait fausse route (Rollout problématique via un bug de la configuration), la gestion K8s + Argo gère un Load-Balancement sain qui 'rollback' et revient à la posture de robustesse de BeeWAF V7 sans interruption."
+
+--------------------------------------------------
+DISCOURS DIAPO 23 : Observabilité Détaillée (ELK Stack)
+--------------------------------------------------
+"Une sécurité non journalisée, c'est comme regarder un crime en silence. BeeWAF formatte toute ses informations en syntaxe 100% JSON avec tous les métadonnées (Headers spoofés, Latence, Sévérité OWASP). Les pods Filebeat lisent sans friction ce qui tombe de ces JSON pour alimenter notre pipeline vers Logstash qui nettoie, tag les menaces et la source via une cartographie locale (IP Geo), et archive enfin le tout sur un immense espace Elasticsearch. Au bout du tunnel : votre tableau de commande Kibana s'illumine avec les statistiques concrètes."
+
+--------------------------------------------------
+DISCOURS DIAPO 24 : Interface et Point d'Accès Admin
+--------------------------------------------------
+"Dans l'optique des administrateurs SysOps qui s'occupent spécifiquement de la surveillance Cloud, BeeWAF inclut ses propres sous-systèmes d’API. Notamment une route /metrics exportable en Prometheus, pour du monitoring de monitoring, et /admin/enterprise-stats pour une visualisation JSON en direct de taux de réussite, ou tout du moins de requêtes bloquées contre l'ensemble par rapport à l'heure qui s'est écoulée, sécurisées impérativement par notre Token API personnel (BEEWAF API KEY) invisible des clients (Secret K8S)."
+
+--------------------------------------------------
+DISCOURS DIAPO 25 : Conclusion
+--------------------------------------------------
+"En conclusion, l'objectif d'atteindre le '100% Protection' académique a permis d'accoucher d'un véritable mur infranchissable, mais dont l'intelligence est très flexible. BeeWAF rivalise en modularité architecturale et d'approche offensive contre Cloudflare ou les appliances physiques classiques. Pour l'avenir du logiciel j'envisage d'utiliser le support eBPF pour descendre la force de frappe au niveau du noyau de calcul K8s pour bloquer la menace encore un cran plus tôt. Je vous remercie de m'avoir suivi tout au long de cette grande présentation technique, et je suis bien évidemment prêt à ouvrir cette session de démonstration et ce panel de Questions et Réponses."
+========================================================================

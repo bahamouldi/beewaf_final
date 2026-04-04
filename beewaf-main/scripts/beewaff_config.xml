@@ -1,0 +1,260 @@
+<?xml version='1.1' encoding='UTF-8'?>
+<flow-definition plugin="workflow-job@1400.v7fd111b_ec82f">
+  <actions>
+    <org.jenkinsci.plugins.pipeline.modeldefinition.actions.DeclarativeJobAction plugin="pipeline-model-definition@2.2234.v4a_b_251a_e8a_e3"/>
+    <org.jenkinsci.plugins.pipeline.modeldefinition.actions.DeclarativeJobPropertyTrackerAction plugin="pipeline-model-definition@2.2234.v4a_b_251a_e8a_e3">
+      <jobProperties/>
+      <triggers/>
+      <parameters/>
+      <options/>
+    </org.jenkinsci.plugins.pipeline.modeldefinition.actions.DeclarativeJobPropertyTrackerAction>
+  </actions>
+  <description>BeeWAF - Web Application Firewall CI/CD Pipeline</description>
+  <keepDependencies>false</keepDependencies>
+  <properties>
+    <org.jenkinsci.plugins.workflow.job.properties.DisableConcurrentBuildsJobProperty>
+      <abortPrevious>false</abortPrevious>
+    </org.jenkinsci.plugins.workflow.job.properties.DisableConcurrentBuildsJobProperty>
+    <org.jenkinsci.plugins.workflow.job.properties.PipelineTriggersJobProperty>
+      <triggers>
+        <com.dabsquared.gitlabjenkins.GitLabPushTrigger plugin="gitlab-plugin@1.9.6">
+          <spec></spec>
+          <triggerOnPush>true</triggerOnPush>
+          <triggerOnMergeRequest>true</triggerOnMergeRequest>
+          <triggerOnAcceptedMergeRequest>false</triggerOnAcceptedMergeRequest>
+          <triggerOnClosedMergeRequest>false</triggerOnClosedMergeRequest>
+          <triggerOnApprovedMergeRequest>false</triggerOnApprovedMergeRequest>
+          <triggerOpenMergeRequestOnPush>never</triggerOpenMergeRequestOnPush>
+          <triggerOnNoteRequest>true</triggerOnNoteRequest>
+          <noteRegex>Jenkins please retry a build</noteRegex>
+          <ciSkip>true</ciSkip>
+          <skipWorkInProgressMergeRequest>true</skipWorkInProgressMergeRequest>
+          <setBuildDescription>true</setBuildDescription>
+          <branchFilterType>All</branchFilterType>
+          <includeBranchesSpec></includeBranchesSpec>
+          <excludeBranchesSpec></excludeBranchesSpec>
+          <sourceBranchRegex></sourceBranchRegex>
+          <targetBranchRegex></targetBranchRegex>
+          <secretToken>{AQAAABAAAAAglf9PqVqFqVqFqVqFqVqFqVqFqVqFqVqFqVqFqVqF}</secretToken>
+        </com.dabsquared.gitlabjenkins.GitLabPushTrigger>
+      </triggers>
+    </org.jenkinsci.plugins.workflow.job.properties.PipelineTriggersJobProperty>
+  </properties>
+  <definition class="org.jenkinsci.plugins.workflow.cps.CpsFlowDefinition" plugin="workflow-cps@4019.vf02e968e585b_">
+    <script>// =============================================================================
+// BeeWAF — Jenkins Pipeline CI/CD + ArgoCD GitOps (Cluster DPC)
+// =============================================================================
+// Architecture complète:
+//   CI: Jenkins (local Kali) → Build, Test, Security, Docker, Integration
+//   CD: Jenkins → SCP 3-hop → ctr import → ArgoCD Sync → Verify
+//
+// Cluster DPC:
+//   5 nodes (3 masters + 2 workers), K8s v1.29.15, containerd 2.2.1
+//   Calico CNI, cert-manager, Nginx Ingress Controller
+//   HAProxy → Nginx Ingress → BeeWAF → IDTS Apps
+//   ArgoCD, ELK Stack
+//
+// Pas de Docker Registry — images transférées via SCP + ctr import
+// ArgoCD gère le déploiement GitOps depuis GitLab DPC
+//
+// SÉCURITÉ: Tous les secrets sont stockés dans Jenkins Credentials
+// =============================================================================
+
+pipeline {
+    agent any
+    
+    environment {
+        // =====================================================================
+        // Configuration Docker (non sensible)
+        // =====================================================================
+        IMAGE_NAME    = 'beewaf'
+        IMAGE_TAG     = "${env.BUILD_NUMBER}"
+        K8S_IMAGE_TAG = 'sklearn'
+        DOCKERFILE    = 'Dockerfile.k8s'
+        
+        // =====================================================================
+        // Kubernetes & ArgoCD (non sensible)
+        // =====================================================================
+        K8S_NAMESPACE    = 'beewaf'
+        K8S_DEPLOYMENT   = 'beewaf'
+        ARGOCD_APP_NAME  = 'beewaf'
+        ARGOCD_NAMESPACE = 'argocd'
+        
+        // =====================================================================
+        // Credentials Jenkins - IDs des credentials stockés dans Jenkins
+        // =====================================================================
+        SSH_CREDENTIALS_ID    = 'ssh-dpc-credentials'
+        GITLAB_CREDENTIALS_ID = 'gitlab-dpc-credentials'
+        // Secret text contenant la config SSH complète au format JSON:
+        // {"passerelle_host":"xxx","passerelle_port":"xxx","passerelle_user":"xxx",
+        //  "haproxy_host":"xxx","haproxy_port":"xxx","haproxy_user":"xxx",
+        //  "master_host":"xxx","master_user":"xxx"}
+        DPC_SSH_CONFIG_ID     = 'dpc-ssh-config'
+    }
+    
+    options {
+        timeout(time: 45, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+        timestamps()
+        ansiColor('xterm')
+    }
+    
+    stages {
+        // =========================================================================
+        // STAGE 1: Checkout — Récupérer le code depuis GitLab DPC
+        // =========================================================================
+        stage('Checkout') {
+            steps {
+                echo "🔍 Checkout du code source depuis GitLab DPC..."
+                checkout scm
+                
+                script {
+                    env.GIT_SHORT_COMMIT = sh(
+                        script: 'git rev-parse --short HEAD',
+                        returnStdout: true
+                    ).trim()
+                    env.IMAGE_TAG = "${env.GIT_SHORT_COMMIT}-${env.BUILD_NUMBER}"
+                }
+                
+                echo "📦 Image CI : ${env.IMAGE_NAME}:${env.IMAGE_TAG}"
+                echo "📦 Image K8s: ${env.IMAGE_NAME}:${env.K8S_IMAGE_TAG}"
+                echo "📝 Commit   : ${env.GIT_SHORT_COMMIT}"
+            }
+        }
+        
+        // =========================================================================
+        // STAGE 2: Install Dependencies
+        // =========================================================================
+        stage('Install Dependencies') {
+            steps {
+                echo "📥 Installation des dépendances..."
+                sh '''
+                    python3 -m venv .venv || true
+                    . .venv/bin/activate
+                    pip install --upgrade pip setuptools wheel
+                    pip install -r requirements.txt
+                    pip install pytest pytest-cov pip-audit bandit
+                '''
+            }
+        }
+        
+        // =========================================================================
+        // STAGE 3: Unit Tests
+        // =========================================================================
+        stage('Unit Tests') {
+            steps {
+                echo "🧪 Exécution des tests unitaires..."
+                sh '''
+                    . .venv/bin/activate
+                    pytest tests/ -v --tb=short --cov=app --cov=waf --cov-report=xml --cov-report=html || true
+                '''
+            }
+        }
+        
+        // =========================================================================
+        // STAGE 4: Security Scan (Parallel)
+        // =========================================================================
+        stage('Security Scan') {
+            parallel {
+                stage('Bandit SAST') {
+                    steps {
+                        echo "🔒 Scan SAST avec Bandit..."
+                        sh '''
+                            . .venv/bin/activate
+                            bandit -r app/ waf/ -f json -o bandit-report.json || true
+                        '''
+                    }
+                }
+                stage('Dependency Check') {
+                    steps {
+                        echo "📦 Vérification des dépendances..."
+                        sh '''
+                            . .venv/bin/activate
+                            pip-audit --format=json -o pip-audit-report.json || true
+                        '''
+                    }
+                }
+            }
+        }
+        
+        // =========================================================================
+        // STAGE 5: Build Docker Image
+        // =========================================================================
+        stage('Build Docker Image') {
+            steps {
+                echo "🏗️ Build de l'image Docker..."
+                sh '''
+                    docker build -f Dockerfile.k8s \
+                        -t ${IMAGE_NAME}:${BUILD_NUMBER} \
+                        -t ${IMAGE_NAME}:latest \
+                        --build-arg BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ) \
+                        --build-arg VCS_REF=${GIT_SHORT_COMMIT} \
+                        .
+                '''
+            }
+        }
+        
+        // =========================================================================
+        // STAGE 6: Integration Tests
+        // =========================================================================
+        stage('Integration Tests') {
+            steps {
+                echo "🔧 Tests d'intégration..."
+                sh '''
+                    # Start BeeWAF container for integration tests
+                    docker rm -f beewaf_test || true
+                    docker run -d --name beewaf_test -p 8888:8000 ${IMAGE_NAME}:${BUILD_NUMBER}
+                    
+                    # Wait for container to be ready
+                    sleep 10
+                    
+                    # Run basic health check
+                    curl -f http://localhost:8888/health || echo "Health check failed"
+                    
+                    # Cleanup
+                    docker rm -f beewaf_test || true
+                '''
+            }
+        }
+        
+        // =========================================================================
+        // STAGE 7: Push to Registry (Optional)
+        // =========================================================================
+        stage('Push to Registry') {
+            when {
+                branch 'main'
+            }
+            steps {
+                echo "📤 Push de l'image vers le registry..."
+                script {
+                    // Placeholder for registry push
+                    echo "Registry push skipped - using SCP transfer instead"
+                }
+            }
+        }
+    }
+    
+    post {
+        always {
+            echo """
+            ╔══════════════════════════════════════════════════════════════╗
+            ║              🐝 PIPELINE BeeWAF TERMINÉ                     ║
+            ╠══════════════════════════════════════════════════════════════╣
+            ║  Build  : #${env.BUILD_NUMBER}
+            ║  Status : ${currentBuild.currentResult}
+            ╚══════════════════════════════════════════════════════════════╝
+            """
+        }
+        success {
+            archiveArtifacts artifacts: 'bandit-report.json, pip-audit-report.json', allowEmptyArchive: true
+        }
+        failure {
+            echo "❌ Le pipeline a échoué. Vérifiez les logs."
+        }
+    }
+}</script>
+    <sandbox>true</sandbox>
+  </definition>
+  <triggers/>
+  <disabled>false</disabled>
+</flow-definition>

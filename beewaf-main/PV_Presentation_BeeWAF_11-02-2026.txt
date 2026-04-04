@@ -1,0 +1,65 @@
+Objet: Procès‑verbal de la présentation du projet BeeWAF – 11/02/2026
+De: baha.mouldi@dpc.com.tn
+À: rihem.oueslati@beehiveentreprises.com, nibrasse.hmidi@beehiveentreprises.com, nada.aziz@beehiveentreprises.com
+Cc: youssef.guirat@dpc.com.tn
+Date: 11.02.2026
+
+Bonjour,
+
+Veuillez trouver ci‑dessous le procès‑verbal de la présentation du projet BeeWAF.
+
+Date : 11/02/2026
+Lieu : Beehive DPC
+Durée : 1h30
+
+Participants présents :
+- Baha Eddine Belhaj Mouldi (présentateur)
+- Youssef Guirat (co‑présentateur)
+- Rihem Oueslati (rihem.oueslati@beehiveentreprises.com)
+- Nibrasse Hmidi (nibrasse.hmidi@beehiveentreprises.com)
+- Nada Aziz (nada.aziz@beehiveentreprises.com)
+
+Objectif :
+Présenter l'état d'avancement du projet BeeWAF, exposer l'architecture proposée et recueillir les remarques techniques de l'équipe sécurité.
+
+Points présentés :
+1) Présentation générale du projet BeeWAF : objectifs, périmètre et problématique.
+2) Architecture globale : positionnement du WAF (HAProxy → Nginx Ingress → BeeWAF → backends), routage cross-namespace via ExternalName.
+3) Pipeline de sécurité : 35 étapes (normalisation, désobfuscation, règles regex, ML ensemble, modules enterprise).
+4) Moteur de règles : organisation (10 003 patterns) et catégories couvertes.
+5) Machine Learning : features, ensemble (IsolationForest, RandomForest, GradientBoosting), résultats (F1 / AUC).
+6) Déploiement : Kubernetes (5 nœuds), transfert d'image via 3 hops, CI/CD (Jenkins + ArgoCD).
+7) Monitoring & logs : ELK, métriques Prometheus.
+8) Résultats des tests de pénétration menés (synthèse).
+
+Remarques et retours relevés pendant la présentation (demandés par l'encadrante et l'équipe) :
+- Présenter davantage d'éléments techniques lors de la démonstration (plus de détails sur la pipeline interne, les règles critiques et les exemples de détection). 
+- Bien choisir et documenter les features retenues pour la phase de normalisation (expliquer pourquoi chaque feature est utile et son impact sur le score ML).
+- Ajouter davantage de dessins et schémas d'architecture directement dans la présentation (diagrammes détaillés des flux, composants et résilience).
+- Clarifier le comportement en production sur les endpoints sensibles (ex : /openapi.json, /metrics) et montrer les mesures prises pour réduire la surface d'information.
+- Documenter le mécanisme d'auto‑blocage (IP blacklisting) et les paramètres (seuils, durée du blocage).
+- Renforcer la partie tests (performance + faux positifs) et présenter résultats/plan de tests à venir.
+
+Décisions prises et prochaines étapes :
+Décisions prises et prochaines étapes :
+- Mettre à jour la présentation (ajouter sections techniques ciblées et schémas d'architecture).
+- Prochaines étapes : ajouter d'autres applications protégées par le WAF, enrichir et ajouter des règles, et améliorer globalement la solution (détection, performance, normalisation des features).
+- Planifier des tests de charge et des tests d'acceptation, puis préparer la v2 de la présentation pour la prochaine revue technique.
+
+Actions assignées :
+- Baha & Youssef : Mise à jour de la présentation (technique + diagrammes) — livraison de la v2 à partager avec l'équipe sécurité.
+- Équipe Sécurité  : Relecture technique des diagrammes et validation des choix de features (si possible avant la prochaine réunion).
+- Baha : Documenter le paramétrage de l'auto‑bloclist et publier un court guide d'exploitation.
+
+Conclusion :
+La présentation a permis d'obtenir des retours constructifs qui seront intégrés. Globalement, l'équipe a apprécié la couverture fonctionnelle et la stratégie de défense (regex + ML), et demande des approfondissements techniques et des diagrammes additionnels.
+
+Merci de me faire part de vos corrections ou commentaires. Nous restons disponibles pour organiser une revue technique détaillée.
+
+Cordialement,
+
+Baha Eddine Belhaj Mouldi
+baha.mouldi@dpc.com.tn
+
+---
+Fichier enregistré : /home/kali/Downloads/beehivepfe2-main/PV_Presentation_BeeWAF_11-02-2026.txt

@@ -1,0 +1,917 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+
+% === THÈME ET COULEURS ===
+\usetheme{Madrid}
+\usecolortheme{default}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{tikz}
+\usetikzlibrary{shapes,arrows,positioning,fit,calc,decorations.pathreplacing}
+\usepackage{booktabs}
+\usepackage{fontawesome5}
+\usepackage{listings}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+
+% Couleurs BeeWAF
+\definecolor{beeyellow}{HTML}{F5A623}
+\definecolor{beedark}{HTML}{2C3E50}
+\definecolor{beeblue}{HTML}{3498DB}
+\definecolor{beegreen}{HTML}{27AE60}
+\definecolor{beered}{HTML}{E74C3C}
+\definecolor{beeorange}{HTML}{E67E22}
+\definecolor{beepurple}{HTML}{9B59B6}
+\definecolor{codebg}{HTML}{F0F0F0}
+
+\setbeamercolor{palette primary}{bg=beedark,fg=white}
+\setbeamercolor{palette secondary}{bg=beeyellow,fg=beedark}
+\setbeamercolor{palette tertiary}{bg=beeblue,fg=white}
+\setbeamercolor{structure}{fg=beedark}
+\setbeamercolor{title}{fg=beedark}
+\setbeamercolor{frametitle}{bg=beedark,fg=beeyellow}
+\setbeamercolor{block title}{bg=beeyellow,fg=beedark}
+\setbeamercolor{block body}{bg=beeyellow!10}
+\setbeamercolor{block title alerted}{bg=beered,fg=white}
+\setbeamercolor{block body alerted}{bg=beered!10}
+\setbeamercolor{block title example}{bg=beegreen,fg=white}
+\setbeamercolor{block body example}{bg=beegreen!10}
+\setbeamercolor{item}{fg=beeyellow}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{
+  \leavevmode\hbox{%
+  \begin{beamercolorbox}[wd=.33\paperwidth,ht=2.5ex,dp=1ex,center]{palette primary}
+    \textcolor{beeyellow}{\faShieldAlt}\ BeeWAF — PFE 2025-2026
+  \end{beamercolorbox}%
+  \begin{beamercolorbox}[wd=.34\paperwidth,ht=2.5ex,dp=1ex,center]{palette primary}
+    Baha Mouldi — DPC
+  \end{beamercolorbox}%
+  \begin{beamercolorbox}[wd=.33\paperwidth,ht=2.5ex,dp=1ex,right]{palette primary}
+    \insertframenumber{}/\inserttotalframenumber\hspace*{2ex}
+  \end{beamercolorbox}}
+}
+
+\lstset{
+  basicstyle=\ttfamily\tiny,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  breaklines=true,
+  showstringspaces=false
+}
+
+% === META ===
+\title[BeeWAF]{\textcolor{beeyellow}{\faShieldAlt}\ \textbf{BeeWAF}\\Web Application Firewall Intelligent}
+\subtitle{Protection Multi-Couche avec Machine Learning \& 10\,003 Règles Regex}
+\author{Baha Mouldi}
+\institute{DPC — Direction de Pilotage et de Coordination}
+\date{Mars 2026}
+
+\begin{document}
+
+% ============================================
+% DIAPO 1 : PAGE DE TITRE
+% ============================================
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture,overlay]
+\fill[beedark] (current page.south west) rectangle (current page.north east);
+
+\node[anchor=center] at (current page.center) {
+  \begin{minipage}{0.85\textwidth}
+  \centering
+  {\fontsize{60}{65}\selectfont\textcolor{beeyellow}{\faShieldAlt}}\\[0.8cm]
+  {\fontsize{36}{40}\selectfont\textcolor{white}{\textbf{BeeWAF}}}\\[0.3cm]
+  {\Large\textcolor{beeyellow}{Web Application Firewall Intelligent}}\\[0.5cm]
+  {\normalsize\textcolor{white!80}{Protection Multi-Couche : 10\,003 Règles Regex + Ensemble ML (3 Modèles)}}\\[1cm]
+  \begin{tikzpicture}
+    \fill[beeyellow,rounded corners=3pt] (0,0) rectangle (10,0.05);
+  \end{tikzpicture}\\[0.5cm]
+  {\normalsize\textcolor{white}{Baha Mouldi}}\\[0.1cm]
+  {\small\textcolor{white!60}{Projet de Fin d'Études — DPC — Mars 2026}}\\[0.1cm]
+  {\small\textcolor{white!60}{Encadrante : \_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_}}
+  \end{minipage}
+};
+\end{tikzpicture}
+\end{frame}
+
+% ============================================
+% DIAPO 2 : PLAN
+% ============================================
+\begin{frame}{Plan de la Présentation}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\textcolor{beeyellow}{\faLayerGroup}\ \textbf{Partie I — Conception}
+\begin{enumerate}
+\item Introduction \& Contexte
+\item Problématique
+\item Architecture Globale
+\item Moteur de Règles Regex
+\item Machine Learning (Ensemble)
+\item Moteur de Désobfuscation
+\end{enumerate}
+\end{column}
+\begin{column}{0.48\textwidth}
+\textcolor{beeblue}{\faServer}\ \textbf{Partie II — Déploiement}
+\begin{enumerate}\setcounter{enumi}{6}
+\item Modules Enterprise (27)
+\item Déploiement Kubernetes
+\item Pipeline CI/CD
+\item Monitoring (ELK)
+\end{enumerate}
+\vspace{0.3cm}
+\textcolor{beegreen}{\faCheckDouble}\ \textbf{Partie III — Validation}
+\begin{enumerate}\setcounter{enumi}{10}
+\item Tests de Pénétration
+\item Résultats \& Conclusion
+\end{enumerate}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================
+% DIAPO 3 : INTRODUCTION
+% ============================================
+\begin{frame}{1. Introduction \& Contexte}
+\begin{columns}[T]
+\begin{column}{0.55\textwidth}
+\textbf{Qu'est-ce qu'un WAF ?}
+\begin{itemize}
+\item \textcolor{beeyellow}{\faShieldAlt}\ \textbf{Web Application Firewall}
+\item Se place \textbf{devant} l'application web
+\item Inspecte \textbf{chaque requête HTTP}
+\item Bloque les attaques, laisse passer le trafic légitime
+\end{itemize}
+
+\vspace{0.3cm}
+\textbf{Contexte DPC}
+\begin{itemize}
+\item 2 applications en production (IDTS, KAIROS)
+\item Besoin d'une protection WAF \textbf{personnalisable}
+\item Solution \textbf{open-source} et \textbf{gratuite}
+\end{itemize}
+\end{column}
+\begin{column}{0.42\textwidth}
+\begin{tikzpicture}[scale=0.7,
+  box/.style={draw,rounded corners,fill=#1,minimum width=2.5cm,minimum height=0.6cm,font=\tiny\bfseries,text=white}
+]
+\node[box=beered] (user) at (0,4) {Utilisateur};
+\node[box=beeorange] (waf) at (0,2.5) {\faShieldAlt\ BeeWAF};
+\node[box=beegreen] (app) at (0,1) {Application};
+\node[box=beered!60,minimum width=1.5cm] (block) at (3,2.5) {\faBan\ 403};
+\draw[->,thick] (user) -- (waf);
+\draw[->,thick,green!60!black] (waf) -- node[right,font=\tiny] {OK} (app);
+\draw[->,thick,red,dashed] (waf) -- node[above,font=\tiny] {Attaque} (block);
+\end{tikzpicture}
+
+\vspace{0.3cm}
+\begin{block}{Technologies}
+\small Python, FastAPI, scikit-learn, Docker, Kubernetes, Jenkins, ArgoCD, ELK
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================
+% DIAPO 4 : PROBLÉMATIQUE
+% ============================================
+\begin{frame}{2. Problématique}
+\begin{alertblock}{Menaces Web en 2026}
+\begin{itemize}
+\item \faExclamationTriangle\ \textbf{OWASP Top 10} : SQLi, XSS, Injection restent les attaques \#1
+\item \faExclamationTriangle\ Les WAF traditionnels (regex seul) sont \textbf{contournables}
+\item \faExclamationTriangle\ Les solutions commerciales sont \textbf{coûteuses} et \textbf{opaques}
+\end{itemize}
+\end{alertblock}
+
+\vspace{0.3cm}
+\begin{exampleblock}{Solution : BeeWAF}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{itemize}
+\item[\textcolor{beegreen}{\faCheck}] \textbf{10\,003 règles regex} (détection connue)
+\item[\textcolor{beegreen}{\faCheck}] \textbf{3 modèles ML} (détection inconnue)
+\item[\textcolor{beegreen}{\faCheck}] \textbf{18 couches de désobfuscation}
+\end{itemize}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{itemize}
+\item[\textcolor{beegreen}{\faCheck}] \textbf{27 modules} de sécurité
+\item[\textcolor{beegreen}{\faCheck}] \textbf{Open-source} et personnalisable
+\item[\textcolor{beegreen}{\faCheck}] \textbf{Déployé en production} sur K8s
+\end{itemize}
+\end{column}
+\end{columns}
+\end{exampleblock}
+\end{frame}
+
+% ============================================
+% DIAPO 5 : ARCHITECTURE GLOBALE
+% ============================================
+\begin{frame}{3. Architecture Globale}
+\begin{center}
+\begin{tikzpicture}[scale=0.65, transform shape,
+  box/.style={draw,rounded corners=4pt,fill=#1,minimum width=2.2cm,minimum height=0.7cm,font=\small\bfseries,text=white},
+  arrow/.style={->,thick,>=stealth}
+]
+% Flow
+\node[box=beered] (client) at (0,0) {\faGlobe\ Client};
+\node[box=beeorange] (haproxy) at (3.5,0) {HAProxy};
+\node[box=beeblue] (ingress) at (7,0) {Nginx Ingress};
+\node[box=beeyellow,text=beedark] (waf) at (10.5,0) {\faShieldAlt\ BeeWAF};
+\node[box=beegreen] (idts) at (14.5,0.8) {IDTS};
+\node[box=beegreen] (kairos) at (14.5,-0.8) {KAIROS};
+
+\draw[arrow] (client) -- node[above,font=\tiny] {HTTPS} (haproxy);
+\draw[arrow] (haproxy) -- node[above,font=\tiny] {Proxy} (ingress);
+\draw[arrow] (ingress) -- node[above,font=\tiny] {HTTP} (waf);
+\draw[arrow,green!60!black] (waf) -- (idts);
+\draw[arrow,green!60!black] (waf) -- (kairos);
+
+% WAF internals
+\node[draw,dashed,rounded corners,fill=beeyellow!10,minimum width=4cm,minimum height=3cm,below=0.8cm of waf] (internals) {};
+\node[font=\tiny\bfseries,above] at (internals.north) {Pipeline 35 Étapes};
+\node[font=\tiny,text=beedark] at ([yshift=0.5cm]internals.center) {Regex (10\,003 patterns)};
+\node[font=\tiny,text=beedark] at (internals.center) {ML Ensemble (3 modèles)};
+\node[font=\tiny,text=beedark] at ([yshift=-0.5cm]internals.center) {27 Modules Enterprise};
+
+% Block
+\node[box=beered,minimum width=1.5cm] (block) at (10.5,-4.5) {\faBan\ 403};
+\draw[arrow,red,dashed] (internals.south) -- (block);
+\end{tikzpicture}
+\end{center}
+\end{frame}
+
+% ============================================
+% DIAPO 6 : PIPELINE 35 ÉTAPES
+% ============================================
+\begin{frame}{3b. Pipeline de Sécurité — 35 Étapes}
+\begin{center}
+\begin{tikzpicture}[scale=0.55, transform shape,
+  stage/.style={draw,rounded corners=3pt,fill=#1,minimum width=3.5cm,minimum height=0.5cm,font=\tiny\bfseries,text=white}
+]
+% Column 1
+\node[stage=beedark] (s1) at (0,6) {1-5: Vérifications de Base};
+\node[stage=beeblue] (s2) at (0,5) {6-10: Protection Protocolaire};
+\node[stage=beeorange] (s3) at (0,4) {11-14: Protection Volumétrique};
+\node[stage=beepurple] (s4) at (0,3) {15-23: Modules Enterprise};
+\node[stage=beedark] (s5) at (0,2) {24-28: Inspection Profonde};
+\node[stage=beered] (s6) at (0,1) {29-34: Détection Avancée};
+\node[stage=beegreen] (s7) at (0,0) {35: Post-Traitement};
+
+\draw[->,thick] (s1) -- (s2);
+\draw[->,thick] (s2) -- (s3);
+\draw[->,thick] (s3) -- (s4);
+\draw[->,thick] (s4) -- (s5);
+\draw[->,thick] (s5) -- (s6);
+\draw[->,thick] (s6) -- (s7);
+
+% Details Column 2
+\node[font=\tiny,text=beedark,anchor=west] at (3,6) {IP Blocklist, Path normalization, Sensitive paths, Host validation};
+\node[font=\tiny,text=beedark,anchor=west] at (3,5) {X-Forwarded-For, HTTP Smuggling, Range header, CORS, Static files};
+\node[font=\tiny,text=beedark,anchor=west] at (3,4) {DDoS (flood/slow/amplification), Rate limiting (500 req/60s), Business logic};
+\node[font=\tiny,text=beedark,anchor=west] at (3,3) {Protocol, Geo/IP, Bot (2000+ sig), Threat Intel, Session, API Security};
+\node[font=\tiny,text=beedark,anchor=west] at (3,2) {Virtual Patching (35+ CVEs), Cookie HMAC, WebSocket, Payload Analysis};
+\node[font=\tiny,text=beedark,anchor=west] at (3,1) {Evasion (18 couches), Regex (10K), ML (3 modèles), Zero-Day, Adaptive};
+\node[font=\tiny,text=beedark,anchor=west] at (3,0) {DLP, Response Cloaking, Cookie Security (réponse)};
+\end{tikzpicture}
+\end{center}
+\end{frame}
+
+% ============================================
+% DIAPO 7 : MOTEUR REGEX
+% ============================================
+\begin{frame}{4. Moteur de Règles Regex — 10\,003 Patterns}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\textbf{Organisation des règles}
+\begin{center}
+\small
+\begin{tabular}{lr}
+\toprule
+\textbf{Fichier} & \textbf{Patterns} \\
+\midrule
+rules.py (base) & $\sim$200 \\
+rules\_extended.py & $\sim$300 \\
+rules\_advanced.py & $\sim$400 \\
+rules\_v5.py & $\sim$500 \\
+rules\_mega\_1-12.py & $\sim$8\,600 \\
+\midrule
+\textbf{Total} & \textbf{10\,003} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{column}
+\begin{column}{0.48\textwidth}
+\textbf{Catégories couvertes}
+\begin{itemize}\small
+\item[\textcolor{beered}{\faBug}] SQL Injection (toutes variantes)
+\item[\textcolor{beered}{\faBug}] XSS (reflected, stored, DOM)
+\item[\textcolor{beered}{\faBug}] Command Injection (Linux/Windows)
+\item[\textcolor{beered}{\faBug}] Path Traversal (tous encodages)
+\item[\textcolor{beered}{\faBug}] SSRF, XXE, LDAP, SSTI
+\item[\textcolor{beered}{\faBug}] NoSQL Injection
+\item[\textcolor{beered}{\faBug}] Log4Shell (CVE-2021-44228)
+\item[\textcolor{beered}{\faBug}] Deserialization attacks
+\item[\textcolor{beered}{\faBug}] Et 10+ autres catégories...
+\end{itemize}
+\end{column}
+\end{columns}
+
+\vspace{0.2cm}
+\begin{block}{Exemple de Règle}
+\lstinline|r"(?i)union\s+select"| $\rightarrow$ Détecte \texttt{UNION SELECT} (insensible à la casse)
+\end{block}
+\end{frame}
+
+% ============================================
+% DIAPO 8 : MACHINE LEARNING
+% ============================================
+\begin{frame}{5. Machine Learning — Ensemble de 3 Modèles}
+\begin{center}
+\begin{tikzpicture}[scale=0.65, transform shape,
+  box/.style={draw,rounded corners=4pt,fill=#1,minimum width=3cm,minimum height=1cm,font=\small\bfseries,text=white}
+]
+% Input
+\node[box=beedark] (req) at (0,0) {Requête HTTP};
+\node[box=beeorange] (feat) at (4.5,0) {35+ Features};
+
+% Models
+\node[box=beeblue] (iso) at (9,2) {IsolationForest};
+\node[box=beegreen] (rf) at (9,0) {RandomForest};
+\node[box=beepurple] (gb) at (9,-2) {GradientBoosting};
+
+% Vote
+\node[box=beeyellow,text=beedark,minimum width=3.5cm] (vote) at (14,0) {Vote Pondéré};
+
+\draw[->,thick] (req) -- (feat);
+\draw[->,thick] (feat) -- (iso);
+\draw[->,thick] (feat) -- (rf);
+\draw[->,thick] (feat) -- (gb);
+\draw[->,thick] (iso) -- node[above,font=\tiny] {0.3} (vote);
+\draw[->,thick] (rf) -- node[above,font=\tiny] {0.4} (vote);
+\draw[->,thick] (gb) -- node[below,font=\tiny] {0.3} (vote);
+
+% Labels
+\node[font=\tiny,below=0.1cm of iso,text=beeblue] {Non-supervisé};
+\node[font=\tiny,below=0.1cm of rf,text=beegreen] {F1: 94.1\%};
+\node[font=\tiny,below=0.1cm of gb,text=beepurple] {Supervisé};
+
+% Result
+\node[font=\tiny,below=0.3cm of vote] {Score $\geq$ 0.5 $\rightarrow$ ATTAQUE};
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.2cm}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{Dataset : CSIC 2010}
+\begin{itemize}\small
+\item 36\,000 requêtes HTTP
+\item Normales + Malveillantes
+\item Référence académique
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{exampleblock}{Résultats}
+\begin{itemize}\small
+\item F1 Score Ensemble : \textbf{92.71\%}
+\item ROC AUC : \textbf{99.35\%}
+\item 0 faux positifs en production
+\end{itemize}
+\end{exampleblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================
+% DIAPO 9 : FEATURES ML
+% ============================================
+\begin{frame}{5b. Extraction de Features — 35+ Caractéristiques}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\textbf{Features extraites de chaque requête :}
+\begin{itemize}\small
+\item \texttt{url\_length} — longueur de l'URL
+\item \texttt{special\_char\_ratio} — ratio de \texttt{', ", <, >}
+\item \texttt{sql\_keyword\_count} — mots SQL
+\item \texttt{xss\_keyword\_count} — mots XSS
+\item \texttt{path\_depth} — profondeur du chemin
+\item \texttt{has\_encoding} — encodage URL présent
+\item \texttt{uppercase\_ratio} — ratio de majuscules
+\item \texttt{entropy} — entropie du payload
+\item \texttt{digit\_ratio} — ratio de chiffres
+\item \texttt{non\_printable\_count} — chars non-imprimables
+\end{itemize}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{Intuition}
+\small
+Les requêtes d'attaque ont des \textbf{signatures statistiques} distinctes :
+\begin{itemize}
+\item URLs plus longues
+\item Plus de caractères spéciaux
+\item Présence de mots-clés SQL/XSS
+\item Encodages inhabituels
+\item Entropie élevée
+\end{itemize}
+\end{block}
+
+\begin{alertblock}{Avantage ML vs Regex}
+\small Détecte les attaques \textbf{inconnues} (zero-day) que les regex ne couvrent pas
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================
+% DIAPO 10 : DÉSOBFUSCATION
+% ============================================
+\begin{frame}{6. Moteur de Désobfuscation — 18 Couches}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\textbf{Problème :} Les attaquants \textbf{encodent} leurs payloads pour contourner les regex.
+
+\vspace{0.2cm}
+\small
+\begin{tabular}{ll}
+\textbf{Original} & \texttt{<script>} \\
+\textbf{URL encode} & \texttt{\%3Cscript\%3E} \\
+\textbf{Double encode} & \texttt{\%253Cscript\%253E} \\
+\textbf{HTML entity} & \texttt{\&\#60;script\&\#62;} \\
+\textbf{Unicode} & \texttt{\textbackslash u003Cscript\textbackslash u003E} \\
+\textbf{Fullwidth} & caractères pleine largeur \\
+\end{tabular}
+
+\vspace{0.3cm}
+\textbf{Solution :} Décoder \textbf{TOUT} avant l'analyse regex !
+\end{column}
+\begin{column}{0.48\textwidth}
+\textbf{Les 18 couches :}
+\begin{enumerate}\tiny
+\item URL decode (\%3C $\rightarrow$ <)
+\item Double URL decode
+\item HTML entities (\&\#60; $\rightarrow$ <)
+\item Unicode NFKC (pleine largeur)
+\item UTF-8 overlong sequences
+\item Base64 decode
+\item Hex decode (0x3C $\rightarrow$ <)
+\item Octal decode (\textbackslash 074 $\rightarrow$ <)
+\item JS Unicode escapes
+\item CSS escapes
+\item Mixed encoding
+\item Null byte removal
+\item Whitespace normalization
+\item Comment stripping (/**/\,)
+\item Homoglyphes (cyrillique)
+\item Path canonicalization
+\item JSON entity decode
+\item XML entity decode
+\end{enumerate}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================
+% DIAPO 11 : MODULES ENTERPRISE
+% ============================================
+\begin{frame}{7. Les 27 Modules de Sécurité}
+\begin{center}
+\small
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Version} & \textbf{Module} & \textbf{Fonction} \\
+\hline
+\multirow{3}{*}{\textbf{Core}} & rules.py & 10\,003 regex patterns \\
+& anomaly.py & IsolationForest (legacy) \\
+& ml\_engine.py & Ensemble 3 modèles ML \\
+\hline
+\multirow{4}{*}{\textbf{v3.0}} & bot\_detector.py & 2\,000+ signatures bots \\
+& dlp.py & Data Loss Prevention \\
+& api\_security.py & BOLA, JSON/XML/GraphQL \\
+& + 4 autres & geo, protocol, threat, session \\
+\hline
+\multirow{4}{*}{\textbf{v4.0}} & evasion\_detector.py & 18 couches désobfuscation \\
+& correlation\_engine.py & Score de menace agrégé \\
+& virtual\_patching.py & 35+ CVEs patchés \\
+& + 7 autres & cookie, websocket, payload... \\
+\hline
+\multirow{4}{*}{\textbf{v5.0}} & ddos\_protection.py & Flood/Slow/Amplification \\
+& compliance\_engine\_v5.py & 7 frameworks (OWASP, PCI...) \\
+& cluster\_manager.py & Sync multi-nœuds \\
+& + 4 autres & bot adv, api disc, threat feed... \\
+\hline
+\multicolumn{2}{|r|}{\textbf{Total}} & \textbf{$\sim$12\,000 lignes Python} \\
+\hline
+\end{tabular}
+\end{center}
+\end{frame}
+
+% ============================================
+% DIAPO 12 : CLUSTER KUBERNETES
+% ============================================
+\begin{frame}{8. Déploiement Kubernetes — Cluster DPC}
+\begin{columns}[T]
+\begin{column}{0.45\textwidth}
+\begin{center}
+\begin{tikzpicture}[scale=0.55, transform shape,
+  node/.style={draw,rounded corners,fill=#1,minimum width=2.2cm,minimum height=0.6cm,font=\tiny\bfseries,text=white}
+]
+% Masters
+\node[node=beedark] (m1) at (0,4) {Master1 (.10)};
+\node[node=beedark] (m2) at (3,4) {Master2 (.20)};
+\node[node=beedark] (m3) at (6,4) {Master3 (.30)};
+
+% Workers
+\node[node=beeblue] (w1) at (1.5,2) {Worker1 (.40)};
+\node[node=beeblue] (w2) at (4.5,2) {Worker2 (.50)};
+
+% Pods
+\node[node=beeyellow,text=beedark,font=\tiny\bfseries] (waf) at (0,2.8) {\faShieldAlt\ BeeWAF};
+\node[node=beegreen,font=\tiny] (idts) at (4.5,0.8) {IDTS};
+\node[node=beegreen,font=\tiny] (kairos) at (1.5,0.8) {KAIROS};
+\node[node=beepurple,font=\tiny] (argo) at (4.5,1.5) {ArgoCD};
+\node[node=beeorange,font=\tiny] (nginx) at (4.5,0.1) {Nginx Ingress};
+\end{tikzpicture}
+\end{center}
+\end{column}
+\begin{column}{0.52\textwidth}
+\textbf{Infrastructure}
+\begin{itemize}\small
+\item Kubernetes \textbf{v1.29.15}
+\item containerd \textbf{2.2.1}
+\item Calico CNI \textbf{v3.25.0}
+\item cert-manager (Let's Encrypt)
+\item 5 nœuds Ubuntu 22.04
+\end{itemize}
+
+\vspace{0.2cm}
+\begin{block}{Pourquoi Master1 ?}
+\small Pas de registry Docker $\rightarrow$ image importée via \texttt{ctr} localement $\rightarrow$ \texttt{imagePullPolicy: Never} + \texttt{toleration} control-plane
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================
+% DIAPO 13 : ROUTAGE CROSS-NAMESPACE
+% ============================================
+\begin{frame}{8b. Routage Cross-Namespace avec ExternalName}
+\begin{center}
+\begin{tikzpicture}[scale=0.6, transform shape,
+  box/.style={draw,rounded corners=3pt,fill=#1,minimum width=3cm,minimum height=0.6cm,font=\tiny\bfseries,text=white},
+  arrow/.style={->,thick,>=stealth}
+]
+% Namespaces
+\node[draw,dashed,rounded corners,fill=beeblue!5,minimum width=5cm,minimum height=3cm,label={[font=\tiny\bfseries]above:Namespace idts-test}] (ns1) at (0,2) {};
+\node[draw,dashed,rounded corners,fill=beeyellow!5,minimum width=4cm,minimum height=2cm,label={[font=\tiny\bfseries]above:Namespace beewaf}] (ns2) at (7,2) {};
+
+\node[box=beeblue] (ing1) at (-1,3) {Ingress IDTS};
+\node[box=beeorange] (proxy1) at (1.5,2) {beewaf-proxy};
+\node[font=\tiny,below=0.05cm of proxy1] {(ExternalName)};
+
+\node[box=beeyellow,text=beedark] (svc) at (7,2.5) {beewaf-svc};
+\node[box=beeyellow,text=beedark] (pod) at (7,1.3) {\faShieldAlt\ Pod BeeWAF};
+
+\node[box=beegreen] (backend) at (12,2) {IDTS Backend};
+
+\draw[arrow] (ing1) -- (proxy1);
+\draw[arrow,beeblue] (proxy1) -- node[above,font=\tiny] {DNS} (svc);
+\draw[arrow] (svc) -- (pod);
+\draw[arrow,green!60!black] (pod) -- node[above,font=\tiny] {Clean} (backend);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.2cm}
+\begin{block}{Mécanisme}
+\small
+\begin{itemize}
+\item Les Ingresses de chaque app pointent vers un service \textbf{ExternalName} \texttt{beewaf-proxy}
+\item \texttt{beewaf-proxy} résout vers \texttt{beewaf-svc.beewaf.svc.cluster.local}
+\item BeeWAF reçoit la requête, l'inspecte, puis forward vers le bon backend via le header \texttt{Host}
+\item $\rightarrow$ \textbf{Un seul WAF protège toutes les applications} du cluster
+\end{itemize}
+\end{block}
+\end{frame}
+
+% ============================================
+% DIAPO 14 : TRANSFERT IMAGE
+% ============================================
+\begin{frame}{8c. Transfert de l'Image Docker — 3 Hops SSH}
+\begin{center}
+\begin{tikzpicture}[scale=0.55, transform shape,
+  box/.style={draw,rounded corners=4pt,fill=#1,minimum width=2.8cm,minimum height=0.8cm,font=\small\bfseries,text=white},
+  arrow/.style={->,very thick,>=stealth}
+]
+\node[box=beegreen] (kali) at (0,0) {\faLaptop\ Kali Linux};
+\node[box=beeblue] (pass) at (5,0) {\faServer\ Passerelle};
+\node[box=beeorange] (hap) at (10,0) {\faServer\ HAProxy};
+\node[box=beered] (master) at (15,0) {\faServer\ Master1};
+
+\draw[arrow,beeyellow] (kali) -- node[above,font=\tiny\bfseries] {SCP -P 2563} node[below,font=\tiny] {273 MB} (pass);
+\draw[arrow,beeyellow] (pass) -- node[above,font=\tiny\bfseries] {SCP -P 8520} (hap);
+\draw[arrow,beeyellow] (hap) -- node[above,font=\tiny\bfseries] {SCP} (master);
+
+\node[font=\tiny,below=0.5cm of kali] {\texttt{docker build}};
+\node[font=\tiny,below=0.5cm of pass] {2FA auth};
+\node[font=\tiny,below=0.5cm of hap] {207.180.211.157};
+\node[font=\tiny,below=0.5cm of master] {\texttt{ctr import}};
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.2cm}
+\begin{block}{Étapes}
+\small
+\begin{enumerate}
+\item \texttt{docker build -t beewaf:sklearn -f Dockerfile.k8s .} (build + entraîne ML)
+\item \texttt{docker save beewaf:sklearn | gzip > /tmp/beewaf-sklearn.tar.gz}
+\item SCP via 3 hops avec authentification 2FA à chaque étape
+\item \texttt{sudo ctr -n k8s.io images import /tmp/beewaf-sklearn.tar.gz}
+\item \texttt{kubectl -n beewaf rollout restart deployment/beewaf}
+\end{enumerate}
+\end{block}
+\end{frame}
+
+% ============================================
+% DIAPO 15 : CI/CD
+% ============================================
+\begin{frame}{9. Pipeline CI/CD — Jenkins + ArgoCD}
+\begin{center}
+\begin{tikzpicture}[scale=0.5, transform shape,
+  stage/.style={draw,rounded corners=3pt,fill=#1,minimum width=2.2cm,minimum height=0.6cm,font=\tiny\bfseries,text=white}
+]
+\node[stage=beedark] (s1) at (0,0) {1. Checkout};
+\node[stage=beeblue] (s2) at (3,0) {2. Install};
+\node[stage=beegreen] (s3) at (6,0) {3. Tests};
+\node[stage=beeorange] (s4) at (9,0) {4. Security};
+\node[stage=beepurple] (s5) at (12,0) {5. Docker Build};
+
+\node[stage=beedark] (s6) at (0,-1.5) {6. Integration};
+\node[stage=beered] (s7) at (3,-1.5) {7. SCP Transfer};
+\node[stage=beeyellow,text=beedark] (s8) at (6,-1.5) {8. Deploy};
+\node[stage=beegreen] (s9) at (9,-1.5) {9. Verify};
+
+\draw[->,thick] (s1) -- (s2);
+\draw[->,thick] (s2) -- (s3);
+\draw[->,thick] (s3) -- (s4);
+\draw[->,thick] (s4) -- (s5);
+\draw[->,thick] (s5) -- ++(0,-0.6) -| (s6);
+\draw[->,thick] (s6) -- (s7);
+\draw[->,thick] (s7) -- (s8);
+\draw[->,thick] (s8) -- (s9);
+
+% Labels
+\node[font=\tiny,below=0.1cm of s3] {pytest};
+\node[font=\tiny,below=0.1cm of s4] {bandit + pip-audit};
+\node[font=\tiny,below=0.1cm of s7] {3 hops SSH};
+\node[font=\tiny,below=0.1cm of s8] {ArgoCD sync};
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.3cm}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{Jenkins (CI)}
+\small
+\begin{itemize}
+\item Jenkinsfile : 375 lignes
+\item Tests unitaires + intégration
+\item Scan sécurité (SAST + SCA)
+\item Docker build + SCP transfer
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{ArgoCD (CD)}
+\small
+\begin{itemize}
+\item GitOps : Git = source de vérité
+\item Auto-sync avec le repo GitLab
+\item Self-heal en cas de drift
+\item UI : \texttt{argocd.dpc.com.tn}
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================
+% DIAPO 16 : MONITORING ELK
+% ============================================
+\begin{frame}{10. Monitoring — ELK Stack + Prometheus}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{ELK Stack v8.11.0}
+\begin{center}
+\begin{tikzpicture}[scale=0.5, transform shape,
+  box/.style={draw,rounded corners,fill=#1,minimum width=2.5cm,minimum height=0.5cm,font=\tiny\bfseries,text=white}
+]
+\node[box=beeyellow,text=beedark] (waf) at (0,3) {BeeWAF (logs JSON)};
+\node[box=beered] (fb) at (0,2) {Filebeat};
+\node[box=beeorange] (ls) at (0,1) {Logstash};
+\node[box=beegreen] (es) at (0,0) {Elasticsearch};
+\node[box=beeblue] (kb) at (0,-1) {Kibana};
+\draw[->,thick] (waf) -- (fb);
+\draw[->,thick] (fb) -- (ls);
+\draw[->,thick] (ls) -- (es);
+\draw[->,thick] (es) -- (kb);
+\end{tikzpicture}
+\end{center}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\textbf{Chaque log contient :}
+\begin{itemize}\small
+\item \texttt{@timestamp} — horodatage
+\item \texttt{event} — \texttt{blocked} / \texttt{request}
+\item \texttt{client\_ip} — IP source
+\item \texttt{method} — GET, POST...
+\item \texttt{path} — URL demandée
+\item \texttt{reason} — raison du blocage
+\item \texttt{latency\_ms} — temps de réponse
+\end{itemize}
+
+\vspace{0.2cm}
+\textbf{Prometheus Metrics :}
+\begin{itemize}\small
+\item \texttt{beewaf\_requests\_total}
+\item \texttt{beewaf\_blocked\_total}
+\item \texttt{beewaf\_request\_latency}
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================
+% DIAPO 17 : RÉSULTATS PENTEST
+% ============================================
+\begin{frame}{11. Tests de Pénétration — Résultats}
+\begin{center}
+\small
+\begin{tabular}{|l|c|c|c|}
+\hline
+\textbf{Catégorie} & \textbf{Testés} & \textbf{Bloqués} & \textbf{Taux} \\
+\hline
+SQL Injection & 15 & 15 & \textcolor{beegreen}{\textbf{100\%}} \\
+XSS & 7 & 7 & \textcolor{beegreen}{\textbf{100\%}} \\
+Command Injection & 6 & 6 & \textcolor{beegreen}{\textbf{100\%}} \\
+Path Traversal & 4 & 4 & \textcolor{beegreen}{\textbf{100\%}} \\
+SSRF & 3 & 3 & \textcolor{beegreen}{\textbf{100\%}} \\
+XXE / LDAP / SSTI / NoSQL / Log4Shell & 7 & 7 & \textcolor{beegreen}{\textbf{100\%}} \\
+WAF Bypass (8 techniques) & 8 & 8 & \textcolor{beegreen}{\textbf{100\%}} \\
+Bot Detection (6 outils) & 6 & 6 & \textcolor{beegreen}{\textbf{100\%}} \\
+Fichiers Sensibles (20 chemins) & 20 & 20 & \textcolor{beegreen}{\textbf{100\%}} \\
+Info Disclosure & 6 & 6 & \textcolor{beegreen}{\textbf{100\%}} \\
+Protocole (Smuggling, méthodes...) & 8 & 8 & \textcolor{beegreen}{\textbf{100\%}} \\
+\hline
+\textbf{TOTAL} & \textbf{90} & \textbf{90} & \textcolor{beegreen}{\textbf{100\%}} \\
+\hline
+\end{tabular}
+\end{center}
+
+\vspace{0.2cm}
+\begin{exampleblock}{Points clés}
+\textbf{0 faux positifs} — Trafic légitime IDTS validé via logs de production \\
+\textbf{IP Auto-Blocklist} activée après $\sim$40 attaques rapides — \textbf{protection automatique confirmée}
+\end{exampleblock}
+\end{frame}
+
+% ============================================
+% DIAPO 18 : DÉMONSTRATION LOGS
+% ============================================
+\begin{frame}{11b. Preuves — Logs de Production}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{alertblock}{Attaque Bloquée}
+\begin{lstlisting}
+{
+ "event": "blocked",
+ "client_ip": "192.168.230.149",
+ "method": "POST",
+ "path": "/",
+ "reason": "high-severity-
+             sql-injection",
+ "status_code": 403,
+ "body_preview": "' OR 1=1--"
+}
+\end{lstlisting}
+\end{alertblock}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{exampleblock}{Trafic Légitime}
+\begin{lstlisting}
+{
+ "event": "request",
+ "client_ip": "41.226.167.90",
+ "method": "GET",
+ "path": "/api/users/
+          getUserByEmail",
+ "status_code": 200,
+ "latency_ms": 238.62
+}
+\end{lstlisting}
+\end{exampleblock}
+\end{column}
+\end{columns}
+
+\vspace{0.3cm}
+\begin{block}{Auto-Blocklist IP}
+\begin{lstlisting}
+{"blocked":true,"reason":"ip-blacklisted",
+ "message":"Your IP has been temporarily blocked
+            due to repeated malicious activity"}
+\end{lstlisting}
+\small Déclenché après 20+ attaques détectées — Durée: 900 secondes — Preuve que \texttt{ratelimit.py} fonctionne !
+\end{block}
+\end{frame}
+
+% ============================================
+% DIAPO 19 : SCORE & COMPARAISON
+% ============================================
+\begin{frame}{12. Score de Sécurité \& Comparaison}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{center}
+\begin{tikzpicture}
+% Score circle
+\draw[very thick,beegreen] (0,0) circle (2cm);
+\node[font=\fontsize{36}{40}\selectfont\bfseries,text=beegreen] at (0,0.2) {98};
+\node[font=\large,text=beedark] at (0,-0.5) {/100};
+\node[font=\small\bfseries,text=beegreen,below=0.3cm] at (0,-1) {EXCELLENT};
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.1cm}
+\small
+\textbf{-2 points} : Health endpoint interne trop verbeux
+\end{column}
+\begin{column}{0.48\textwidth}
+\textbf{BeeWAF vs Solutions Commerciales}
+\begin{center}
+\small
+\begin{tabular}{|l|c|}
+\hline
+\textbf{Critère} & \textbf{BeeWAF} \\
+\hline
+Règles regex & 10\,003 \\
+Modèles ML & 3 (ensemble) \\
+Anti-bypass & 18 couches \\
+Modules & 27 \\
+Coût & Gratuit \\
+Open-source & \textcolor{beegreen}{\faCheck} \\
+Personnalisable & \textcolor{beegreen}{\faCheck} \\
+F1 Score ML & 92.71\% \\
+Taux détection & 100\% \\
+Faux positifs & 0\% \\
+\hline
+\end{tabular}
+\end{center}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================
+% DIAPO 20 : CONCLUSION
+% ============================================
+\begin{frame}{Conclusion \& Perspectives}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{exampleblock}{Réalisations \textcolor{beegreen}{\faCheckDouble}}
+\begin{itemize}\small
+\item[\textcolor{beegreen}{\faCheck}] WAF complet : \textbf{27 modules}, \textbf{$\sim$25\,000 lignes}
+\item[\textcolor{beegreen}{\faCheck}] \textbf{10\,003 règles regex} (20+ catégories)
+\item[\textcolor{beegreen}{\faCheck}] \textbf{3 modèles ML} (F1: 92.71\%, AUC: 99.35\%)
+\item[\textcolor{beegreen}{\faCheck}] \textbf{18 couches} de désobfuscation
+\item[\textcolor{beegreen}{\faCheck}] Déployé en \textbf{production} sur K8s
+\item[\textcolor{beegreen}{\faCheck}] CI/CD complet (Jenkins + ArgoCD)
+\item[\textcolor{beegreen}{\faCheck}] Monitoring ELK Stack
+\item[\textcolor{beegreen}{\faCheck}] Score pentest : \textbf{98/100}
+\item[\textcolor{beegreen}{\faCheck}] Protège \textbf{IDTS + KAIROS}
+\end{itemize}
+\end{exampleblock}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{Perspectives}
+\begin{itemize}\small
+\item[\textcolor{beeblue}{\faArrowRight}] Deep Learning (transformers) pour la détection
+\item[\textcolor{beeblue}{\faArrowRight}] Registry Docker privé dans le cluster
+\item[\textcolor{beeblue}{\faArrowRight}] Dashboard Grafana en temps réel
+\item[\textcolor{beeblue}{\faArrowRight}] API Management (rate limiting par endpoint)
+\item[\textcolor{beeblue}{\faArrowRight}] Intégration SIEM (Wazuh/Splunk)
+\item[\textcolor{beeblue}{\faArrowRight}] Tests de charge (10K req/s)
+\end{itemize}
+\end{block}
+
+\vspace{0.3cm}
+\begin{center}
+{\Large\textcolor{beeyellow}{\faShieldAlt}\ \textbf{Merci !}}\\[0.2cm]
+{\small\textcolor{beedark}{Questions ?}}
+\end{center}
+\end{column}
+\end{columns}
+\end{frame}
+
+\end{document}
