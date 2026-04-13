@@ -2702,6 +2702,17 @@ if BACKEND_URL:
         for h, u in BACKEND_MAP.items():
             log.info(f"🔀 Host routing: {h} → {u}")
 
+    # Protected internal routes — never proxy these to backend
+    _INTERNAL_PREFIXES = (
+        "/fp-dashboard/",
+        "/fp-dashboard",
+        "/health",
+        "/metrics",
+        "/admin/",
+        "/admin",
+        "/echo",
+    )
+
     @app.api_route(
         "/{path:path}",
         methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"],
@@ -2713,6 +2724,14 @@ if BACKEND_URL:
     )
     async def reverse_proxy(request: Request, path: str = ""):
         """Forward requests that passed all WAF checks to the backend app."""
+        # Never proxy internal BeeWAF routes (fp-dashboard, health, admin, etc.)
+        full_path = f"/{path}" if path else "/"
+        if any(full_path.startswith(p) for p in _INTERNAL_PREFIXES):
+            return JSONResponse(
+                status_code=404,
+                content={"error": f"Route not found: {full_path}"},
+            )
+
         req_host = request.headers.get("host", "")
         client = get_proxy_client(req_host)
         if not client:
