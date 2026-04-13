@@ -58,6 +58,9 @@ spec:
           value: "/app/data/train_demo.csv"
         - name: ML_MODE
           value: "advanced"
+        # === ROUTE SCRAPER: directory containing app source code ===
+        - name: BEEWAF_PROJECTS_DIR
+          value: "/opt/beewaf-projects"
         # === REVERSE PROXY : forward clean traffic to the real app ===
         - name: BACKEND_URL
           value: "http://idts-back.idts-test.svc.cluster.local:80"
@@ -103,3 +106,12 @@ spec:
           timeoutSeconds: 3
           successThreshold: 1
           failureThreshold: 5
+        volumeMounts:
+        - name: beewaf-projects
+          mountPath: /opt/beewaf-projects
+          readOnly: true
+      volumes:
+      - name: beewaf-projects
+        hostPath:
+          path: /opt/beewaf-projects
+          type: Directory

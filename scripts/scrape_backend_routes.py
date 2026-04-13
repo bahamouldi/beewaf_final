@@ -207,10 +207,15 @@ def scrape_all():
     """
     all_routes = []
 
-    # Auto-discover projects from /home/kali/pfe/
-    pfe_dir = "/home/kali/pfe"
+    # Auto-discover projects from PFE_DIR env var or default to /home/kali/pfe/
+    # On production server, set PFE_DIR=/opt/beewaf-projects
+    pfe_dir = os.environ.get("BEEWAF_PROJECTS_DIR", "/home/kali/pfe")
     if not os.path.exists(pfe_dir):
-        print(f"⚠️  PFE directory not found: {pfe_dir}")
+        # Fallback: try /opt/beewaf-projects (production server)
+        pfe_dir = "/opt/beewaf-projects"
+    if not os.path.exists(pfe_dir):
+        print(f"⚠️  Projects directory not found: {pfe_dir}")
+        print("   Set BEEWAF_PROJECTS_DIR env var to override")
         return all_routes
 
     for project_dir in sorted(os.listdir(pfe_dir)):
