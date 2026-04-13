@@ -514,23 +514,24 @@ class PolicyManager:
 
     def get_policy_summary(self) -> dict:
         p = self.policy
-        with self._lock:
-            return {
-                "policy_id": p.policy_id,
-                "name": p.name,
-                "enforcement_mode": p.enforcement_mode,
-                "enforcement_readiness": p.enforcement_readiness,
-                "total_signatures": p.total_signatures,
-                "active_signatures": p.active_signatures,
-                "staging_signatures": p.staging_signatures,
-                "disabled_signatures": p.disabled_signatures,
-                "active_exceptions": p.active_exceptions,
-                "pending_exceptions": p.pending_exceptions,
-                "trusted_ip_count": p.trusted_ip_count,
-                "disallowed_ip_count": len(p.disallowed_ips),
-                "created_at": p.created_at,
-                "updated_at": p.updated_at,
-            }
+        # NOTE: Don't acquire lock here — callers should already hold it
+        # This method is called from get_violation_stats() which already holds the lock
+        return {
+            "policy_id": p.policy_id,
+            "name": p.name,
+            "enforcement_mode": p.enforcement_mode,
+            "enforcement_readiness": p.enforcement_readiness,
+            "total_signatures": p.total_signatures,
+            "active_signatures": p.active_signatures,
+            "staging_signatures": p.staging_signatures,
+            "disabled_signatures": p.disabled_signatures,
+            "active_exceptions": p.active_exceptions,
+            "pending_exceptions": p.pending_exceptions,
+            "trusted_ip_count": p.trusted_ip_count,
+            "disallowed_ip_count": len(p.disallowed_ips),
+            "created_at": p.created_at,
+            "updated_at": p.updated_at,
+        }
 
     def set_enforcement_mode(self, mode: str) -> dict:
         if mode not in (

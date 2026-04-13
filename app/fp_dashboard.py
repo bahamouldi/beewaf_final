@@ -450,7 +450,9 @@ async def dashboard_page():
 
 @router.get("/api/policy")
 async def api_get_policy():
-    return fp_manager.get_manager().get_policy_summary()
+    mgr = fp_manager.get_manager()
+    with mgr._lock:
+        return mgr.get_policy_summary()
 
 
 @router.put("/api/policy/mode")
