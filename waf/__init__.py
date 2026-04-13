@@ -70,6 +70,8 @@ from . import threat_feed
 from . import cluster_manager
 from . import performance_engine
 from . import compliance_engine_v5
+# v8.0: Centralized Route Registry (replaces fragmented allowlists/FP filters)
+from . import route_registry
 
 __all__ = [
     'rules', 'anomaly', 'ratelimit', 'clamav_scanner', 'ml_engine',
@@ -83,5 +85,7 @@ __all__ = [
     'bot_manager_advanced', 'ddos_protection', 'api_discovery',
     'threat_feed', 'cluster_manager', 'performance_engine',
     'compliance_engine_v5',
+    # v8.0
+    'route_registry',
 ]
-__version__ = '5.0.0'
+__version__ = '8.0.0'

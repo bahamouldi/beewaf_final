@@ -1,0 +1,4207 @@
+{
+  "version": "1.0",
+  "generated_at": "2026-04-13",
+  "source_projects": {
+    "idts_back": "/home/kali/pfe/idts_back",
+    "idts_front": "/home/kali/pfe/idts_front",
+    "kairos_back": "/home/kali/pfe/kairos_back",
+    "kairos_front": "/home/kali/pfe/kairos_front"
+  },
+  "routes": [
+    {
+      "path": "/images/files/{id}",
+      "method": "GET",
+      "source": "ImageController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/images/upload_photo_c",
+      "method": "POST",
+      "source": "ImageController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/images/upload",
+      "method": "POST",
+      "source": "ImageController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/images/upload",
+      "method": "POST",
+      "source": "ImageController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/clients/resetPassword/user/{id}",
+      "method": "GET",
+      "source": "UserController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/clients/resetPassword/GetAllU",
+      "method": "GET",
+      "source": "UserController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/clients/resetPassword/findUser",
+      "method": "GET",
+      "source": "UserController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/clients/resetPassword",
+      "method": "GET",
+      "source": "UserController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/clients/resetPassword/{id}",
+      "method": "GET",
+      "source": "UserController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/clients/resetPassword/ajout",
+      "method": "POST",
+      "source": "UserController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/clients/resetPassword/upload_photo_c",
+      "method": "POST",
+      "source": "UserController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/clients/resetPassword/update/{id}",
+      "method": "PUT",
+      "source": "UserController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/clients/resetPassword/{id}",
+      "method": "PUT",
+      "source": "UserController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/clients/resetPassword/affect-role/{idUser}/{idRole}",
+      "method": "PUT",
+      "source": "UserController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/clients/resetPassword/affect-details/{idUser}/{idDetails}",
+      "method": "PUT",
+      "source": "UserController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/clients/resetPassword/del/{id}",
+      "method": "DELETE",
+      "source": "UserController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/clients/resetPassword/clients/resetPassword",
+      "method": "POST",
+      "source": "UserController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/clients/resetPassword/users",
+      "method": "ALL",
+      "source": "UserController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/auth/login",
+      "method": "POST",
+      "source": "AuthController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/auth/register",
+      "method": "POST",
+      "source": "AuthController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/auth/verif",
+      "method": "POST",
+      "source": "AuthController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/auth",
+      "method": "ALL",
+      "source": "AuthController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/adress/find/{iduser}",
+      "method": "GET",
+      "source": "AdressController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/adress/GetAll",
+      "method": "GET",
+      "source": "AdressController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/adress/trouve/{id}",
+      "method": "GET",
+      "source": "AdressController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/adress/getadress/{id}",
+      "method": "GET",
+      "source": "AdressController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/adress/save",
+      "method": "POST",
+      "source": "AdressController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/adress/updat/{id}",
+      "method": "PUT",
+      "source": "AdressController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/adress/delete/{id}",
+      "method": "DELETE",
+      "source": "AdressController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/adress",
+      "method": "ALL",
+      "source": "AdressController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/local",
+      "method": "GET",
+      "source": "LocalisationController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/local/{id}",
+      "method": "GET",
+      "source": "LocalisationController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/local",
+      "method": "POST",
+      "source": "LocalisationController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/local/{id}",
+      "method": "PUT",
+      "source": "LocalisationController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/local/affect-adress/{idAdress}/{idLocal}",
+      "method": "PUT",
+      "source": "LocalisationController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/local/{id}",
+      "method": "DELETE",
+      "source": "LocalisationController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/local",
+      "method": "ALL",
+      "source": "LocalisationController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/event/get",
+      "method": "GET",
+      "source": "EvenementController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/event/{id}",
+      "method": "GET",
+      "source": "EvenementController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/event/save",
+      "method": "POST",
+      "source": "EvenementController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/event/upload_photo_c",
+      "method": "POST",
+      "source": "EvenementController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/event/updat/{id}",
+      "method": "PUT",
+      "source": "EvenementController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/event/affect-adress/{idAdress}/{idEvent}",
+      "method": "PUT",
+      "source": "EvenementController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/event/delete/{id}",
+      "method": "DELETE",
+      "source": "EvenementController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/event",
+      "method": "ALL",
+      "source": "EvenementController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/roles",
+      "method": "GET",
+      "source": "RoleController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/roles/{id}",
+      "method": "GET",
+      "source": "RoleController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/roles",
+      "method": "POST",
+      "source": "RoleController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/roles/{id}",
+      "method": "PUT",
+      "source": "RoleController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/roles/{id}",
+      "method": "DELETE",
+      "source": "RoleController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/roles",
+      "method": "ALL",
+      "source": "RoleController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/sendNotificationForUserNotPointedToday",
+      "method": "GET",
+      "source": "PushNotificationController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/notification/token",
+      "method": "POST",
+      "source": "PushNotificationController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/notification/topic",
+      "method": "POST",
+      "source": "PushNotificationController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pass/change_password/{token}",
+      "method": "POST",
+      "source": "ResetPasswordController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details/fin/{iduser}",
+      "method": "GET",
+      "source": "UserDetailsController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details/GetAll",
+      "method": "GET",
+      "source": "UserDetailsController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details",
+      "method": "GET",
+      "source": "UserDetailsController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details/detail/{id}",
+      "method": "GET",
+      "source": "UserDetailsController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details/detailByIdUser/{id}",
+      "method": "GET",
+      "source": "UserDetailsController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details/ajoutd",
+      "method": "POST",
+      "source": "UserDetailsController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details/ajoutdetails",
+      "method": "POST",
+      "source": "UserDetailsController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details/Dto/{id}",
+      "method": "PUT",
+      "source": "UserDetailsController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details/{id}",
+      "method": "PUT",
+      "source": "UserDetailsController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details/affect-adress/{idAdres}/{idDetails}",
+      "method": "PUT",
+      "source": "UserDetailsController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details/{id}",
+      "method": "DELETE",
+      "source": "UserDetailsController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details",
+      "method": "ALL",
+      "source": "UserDetailsController",
+      "project": "association_back",
+      "type": "backend"
+    },
+    {
+      "path": "/home-two",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/home-three",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/about",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/service",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/service-two",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/service-three",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/service-details",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/blog-right-sidebar",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/pricing",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/recent-project",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/error",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/team",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/contact",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/login",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/Register",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/details",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/adresse",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/forgotlogin",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/map1",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/gestionadherents",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/gestionevent",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/authGuard",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/changemdp",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/validercode",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/reset/finish",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/gestionadherent1/:id",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/map",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/chat",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/authGuard",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/changemdp",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/reset/finish",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/profilee",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/profile",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashbord",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "association_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/remboursement/getRemboursementByFacture",
+      "method": "GET",
+      "source": "RemboursementController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/remboursement/getRemboursementByUserAndDate",
+      "method": "GET",
+      "source": "RemboursementController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/remboursement/getRemboursementByDate",
+      "method": "GET",
+      "source": "RemboursementController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/remboursement/validerRemboursement",
+      "method": "PUT",
+      "source": "RemboursementController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/remboursement/payerRemboursement",
+      "method": "PUT",
+      "source": "RemboursementController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/remboursement/updateRemboursement",
+      "method": "PUT",
+      "source": "RemboursementController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/remboursement/{id}",
+      "method": "DELETE",
+      "source": "RemboursementController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/remboursement",
+      "method": "ALL",
+      "source": "RemboursementController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/salaire",
+      "method": "GET",
+      "source": "SalaireController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/salaire/{id}",
+      "method": "GET",
+      "source": "SalaireController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/salaire/findUserSalaireByUser/{id}",
+      "method": "GET",
+      "source": "SalaireController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/salaire",
+      "method": "POST",
+      "source": "SalaireController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/salaire/{id}",
+      "method": "PUT",
+      "source": "SalaireController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/salaire/{id}",
+      "method": "DELETE",
+      "source": "SalaireController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/salaire",
+      "method": "ALL",
+      "source": "SalaireController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/images",
+      "method": "POST",
+      "source": "UploadPhotoController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pointage/verif",
+      "method": "GET",
+      "source": "PointageController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pointage/getOuvrierDisponibleInDate",
+      "method": "GET",
+      "source": "PointageController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pointage/getPointageByIdChantierAndDate",
+      "method": "GET",
+      "source": "PointageController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pointage/getPointageUserByIdChantierAndDate",
+      "method": "GET",
+      "source": "PointageController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pointage",
+      "method": "GET",
+      "source": "PointageController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pointage/{id}",
+      "method": "GET",
+      "source": "PointageController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pointage/getPointagePointedIsTrueByIdAndDate",
+      "method": "GET",
+      "source": "PointageController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pointage/getPointageByEmailOuvrierAndDate",
+      "method": "GET",
+      "source": "PointageController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pointage/getIdsUserInChantierInDate",
+      "method": "GET",
+      "source": "PointageController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pointage/getPointageByDateAndConfirmedIsFalse",
+      "method": "GET",
+      "source": "PointageController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pointage/savePointagesByDuree",
+      "method": "POST",
+      "source": "PointageController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pointage/savePointage",
+      "method": "POST",
+      "source": "PointageController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pointage/dividePointage",
+      "method": "POST",
+      "source": "PointageController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pointage/{id}",
+      "method": "DELETE",
+      "source": "PointageController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pointage/updatePointageByID/{id}",
+      "method": "PATCH",
+      "source": "PointageController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pointage/updateChantierPointageByID/{id}",
+      "method": "PATCH",
+      "source": "PointageController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pointage",
+      "method": "ALL",
+      "source": "PointageController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/tache/getTachesEnCoursByChantier",
+      "method": "GET",
+      "source": "TacheController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/tache/getTachesByUserByStartDate",
+      "method": "GET",
+      "source": "TacheController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/tache/getAllTachesFromToday",
+      "method": "GET",
+      "source": "TacheController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/tache/getChantierWithTache",
+      "method": "GET",
+      "source": "TacheController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/tache/saveTache",
+      "method": "POST",
+      "source": "TacheController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/tache/UpdateTache",
+      "method": "PUT",
+      "source": "TacheController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/tache",
+      "method": "ALL",
+      "source": "TacheController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/paye/countHJ",
+      "method": "GET",
+      "source": "PayeController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/paye/countSituation",
+      "method": "GET",
+      "source": "PayeController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/paye/masseSalarialesByUser",
+      "method": "GET",
+      "source": "PayeController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/paye/countMasseSalariales",
+      "method": "GET",
+      "source": "PayeController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/paye/CountSumfacturesByChantier",
+      "method": "GET",
+      "source": "PayeController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/paye/CountSumDespensesByChantier",
+      "method": "GET",
+      "source": "PayeController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/paye",
+      "method": "ALL",
+      "source": "PayeController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/notification/getNotificationByUser",
+      "method": "GET",
+      "source": "NotificationController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/notification/getCountOpenNotificationByUser",
+      "method": "GET",
+      "source": "NotificationController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/notification/openAllNotificationByUser",
+      "method": "PUT",
+      "source": "NotificationController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/notification/openNotification",
+      "method": "PUT",
+      "source": "NotificationController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/notification/deleteAllNotificationByUser",
+      "method": "DELETE",
+      "source": "NotificationController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/notification/{id}",
+      "method": "DELETE",
+      "source": "NotificationController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/notification",
+      "method": "ALL",
+      "source": "NotificationController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/users/{id}",
+      "method": "GET",
+      "source": "UserController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/users/getAllOuvrier",
+      "method": "GET",
+      "source": "UserController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/users/getAllUsers",
+      "method": "GET",
+      "source": "UserController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/users/getOuvrierWithPointage{idUser}",
+      "method": "GET",
+      "source": "UserController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/users/getAllChefChantier",
+      "method": "GET",
+      "source": "UserController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/users/getUserById/{id}",
+      "method": "GET",
+      "source": "UserController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/users/getUserByEmail",
+      "method": "GET",
+      "source": "UserController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/users",
+      "method": "POST",
+      "source": "UserController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/users/{id}",
+      "method": "PUT",
+      "source": "UserController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/users/affect-role/{idUser}/{idRole}",
+      "method": "PUT",
+      "source": "UserController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/users/affect-details/{idUser}/{idDetails}",
+      "method": "PUT",
+      "source": "UserController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/users/{id}",
+      "method": "DELETE",
+      "source": "UserController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/users",
+      "method": "ALL",
+      "source": "UserController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/auth/login",
+      "method": "POST",
+      "source": "AuthController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/auth/register",
+      "method": "POST",
+      "source": "AuthController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/auth",
+      "method": "ALL",
+      "source": "AuthController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/factures/getFacturesByChantierAndDate",
+      "method": "GET",
+      "source": "FactureController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/factures/getFacturesValidByChantierAndDate",
+      "method": "GET",
+      "source": "FactureController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/factures/getFacturesByFournisseurAndDate",
+      "method": "GET",
+      "source": "FactureController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/factures/getFacturesByDate",
+      "method": "GET",
+      "source": "FactureController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/factures/getFacturesByUserAndDate",
+      "method": "GET",
+      "source": "FactureController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/factures/getFactureById",
+      "method": "GET",
+      "source": "FactureController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/factures/valider",
+      "method": "PUT",
+      "source": "FactureController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/factures/{id}",
+      "method": "PUT",
+      "source": "FactureController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/factures/{id}",
+      "method": "DELETE",
+      "source": "FactureController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/factures",
+      "method": "ALL",
+      "source": "FactureController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/chantUser/getChantierByUserAndDate",
+      "method": "GET",
+      "source": "ChantierUserController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/chantUser/getQrCodeByUserAndChantier",
+      "method": "GET",
+      "source": "ChantierUserController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/chantUser/getChefChantierAffecterEnCours",
+      "method": "GET",
+      "source": "ChantierUserController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/chantUser/affecterChefChantierToChantier",
+      "method": "POST",
+      "source": "ChantierUserController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/chantUser/{id}",
+      "method": "DELETE",
+      "source": "ChantierUserController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/chantUser",
+      "method": "ALL",
+      "source": "ChantierUserController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/roles",
+      "method": "GET",
+      "source": "RoleController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/roles/{id}",
+      "method": "GET",
+      "source": "RoleController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/roles",
+      "method": "POST",
+      "source": "RoleController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/roles/{id}",
+      "method": "PUT",
+      "source": "RoleController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/roles/{id}",
+      "method": "DELETE",
+      "source": "RoleController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/roles",
+      "method": "ALL",
+      "source": "RoleController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/sendNotificationForUserNotPointedToday",
+      "method": "GET",
+      "source": "PushNotificationController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/notification/token",
+      "method": "POST",
+      "source": "PushNotificationController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/notification/topic",
+      "method": "POST",
+      "source": "PushNotificationController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/fileFacture",
+      "method": "GET",
+      "source": "FileFactureController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/fileFacture",
+      "method": "ALL",
+      "source": "FileFactureController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/fournisseurs",
+      "method": "GET",
+      "source": "FournisseurController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/fournisseurs/{id}",
+      "method": "GET",
+      "source": "FournisseurController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/fournisseurs/{id}",
+      "method": "PUT",
+      "source": "FournisseurController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/fournisseurs/{id}",
+      "method": "DELETE",
+      "source": "FournisseurController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/fournisseurs",
+      "method": "ALL",
+      "source": "FournisseurController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/clients",
+      "method": "GET",
+      "source": "ClientController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/clients/{id}",
+      "method": "GET",
+      "source": "ClientController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/clients/{id}",
+      "method": "PUT",
+      "source": "ClientController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/clients/{id}",
+      "method": "DELETE",
+      "source": "ClientController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/clients",
+      "method": "ALL",
+      "source": "ClientController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pointageChefChantierAndConducteur/getPointageChefConducteurByDate",
+      "method": "GET",
+      "source": "PointageChefChantierConducteurController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pointageChefChantierAndConducteur/getPointageByChefConducteurByDateAndEmail",
+      "method": "GET",
+      "source": "PointageChefChantierConducteurController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pointageChefChantierAndConducteur/getChefChantierConducteurNoPointedByDate",
+      "method": "GET",
+      "source": "PointageChefChantierConducteurController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pointageChefChantierAndConducteur/savePointagesChefChantierAndConducteurByDuree",
+      "method": "POST",
+      "source": "PointageChefChantierConducteurController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pointageChefChantierAndConducteur/{id}",
+      "method": "DELETE",
+      "source": "PointageChefChantierConducteurController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pointageChefChantierAndConducteur/updatePointageChefChantierAndConducteurByID/{id}",
+      "method": "PATCH",
+      "source": "PointageChefChantierConducteurController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/pointageChefChantierAndConducteur",
+      "method": "ALL",
+      "source": "PointageChefChantierConducteurController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details",
+      "method": "GET",
+      "source": "UserDetailsController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details/{id}",
+      "method": "GET",
+      "source": "UserDetailsController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details/findUserDetailsByUser/{id}",
+      "method": "GET",
+      "source": "UserDetailsController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details/findImageUser/{email}",
+      "method": "GET",
+      "source": "UserDetailsController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details",
+      "method": "POST",
+      "source": "UserDetailsController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details/{id}",
+      "method": "PUT",
+      "source": "UserDetailsController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details/{id}",
+      "method": "DELETE",
+      "source": "UserDetailsController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details",
+      "method": "ALL",
+      "source": "UserDetailsController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/chantiers/{id}",
+      "method": "GET",
+      "source": "ChantierController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/chantiers",
+      "method": "POST",
+      "source": "ChantierController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/chantiers/{id}",
+      "method": "PUT",
+      "source": "ChantierController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/chantiers/{id}",
+      "method": "DELETE",
+      "source": "ChantierController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/chantiers",
+      "method": "ALL",
+      "source": "ChantierController",
+      "project": "idts_back",
+      "type": "backend"
+    },
+    {
+      "path": "/login",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/forgetPassword",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/reset/finish",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/erreur",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/profile",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/changePassword",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/pointage/:id",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/affectOuvrier/:id",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/monPointage",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/conducteur",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/conducteur/facture",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/conducteur/chantiers",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/conducteur/planing",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/conducteur/planing/tasks/:id",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/conducteur/planing/affectChefChantier/:id",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/conducteur/planing/tableOccupation",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/conducteur/planing/calendrier",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/conducteur/planing/calendrierChantier",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/rh",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/rh/ouvriers",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/rh/projet",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/rh/chantiers",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/rh/clients",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/rh/fournisseur",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/rh/verifpointage/:chantier/:date",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/rh/pointage",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/rh/facture",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/rh/remboursement",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/rh/facture/remboursement/:id",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/rh/consomamation",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/rh/consomamation/pays",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/dashboard/rh/consomamation/depense",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "idts_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/api/currency/getAllCurrency",
+      "method": "GET",
+      "source": "CurrencyController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/currency/updateCurrency",
+      "method": "GET",
+      "source": "CurrencyController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/currency/delete{id}",
+      "method": "GET",
+      "source": "CurrencyController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/currency/add",
+      "method": "POST",
+      "source": "CurrencyController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/QuarentinePr/getall",
+      "method": "GET",
+      "source": "QuarentinePrController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/QuarentinePr/findbyid",
+      "method": "GET",
+      "source": "QuarentinePrController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/QuarentinePr/api/QuarentinePr",
+      "method": "PUT",
+      "source": "QuarentinePrController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/QuarentinePr/updatestatusbyid",
+      "method": "PUT",
+      "source": "QuarentinePrController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/QuarentinePr/uploadanalyse",
+      "method": "POST",
+      "source": "QuarentinePrController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/QuarentinePr/updateQuarentinePr",
+      "method": "PUT",
+      "source": "QuarentinePrController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/QuarentinePr/addQuarentinePr",
+      "method": "POST",
+      "source": "QuarentinePrController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/QuarentinePr/FindAllByStatus",
+      "method": "GET",
+      "source": "QuarentinePrController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/QuarentinePr/deleteByBarcode",
+      "method": "GET",
+      "source": "QuarentinePrController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/bcfournisseur/getall",
+      "method": "GET",
+      "source": "BCFournisseurController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/bcfournisseur/getbyemail",
+      "method": "GET",
+      "source": "BCFournisseurController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/bcfournisseur/getBCFournisseurbyid",
+      "method": "GET",
+      "source": "BCFournisseurController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/bcfournisseur/statusfinish",
+      "method": "POST",
+      "source": "BCFournisseurController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/bcfournisseur/archiver",
+      "method": "POST",
+      "source": "BCFournisseurController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/bcfournisseur/desarchiver",
+      "method": "POST",
+      "source": "BCFournisseurController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/bcfournisseur/api/bcfournisseur",
+      "method": "POST",
+      "source": "BCFournisseurController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/bcfournisseur/nbrBCommandeFournisseurValide",
+      "method": "GET",
+      "source": "BCFournisseurController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/bcfournisseur/NbrBCommandeFournisseurEnattente",
+      "method": "GET",
+      "source": "BCFournisseurController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/bcfournisseur/updateFournisseur",
+      "method": "PUT",
+      "source": "BCFournisseurController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/cotation/getallDevisClient",
+      "method": "GET",
+      "source": "CotationController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/cotation/getallDevisClientVersion",
+      "method": "GET",
+      "source": "CotationController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/cotation/getallDevisDetails",
+      "method": "GET",
+      "source": "CotationController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/cotation/api/cotation",
+      "method": "POST",
+      "source": "CotationController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/cotation/adddevis",
+      "method": "POST",
+      "source": "CotationController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/QuarentineMP/api/QuarentineMP",
+      "method": "POST",
+      "source": "QuarentineController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/QuarentineMP/addPrimaryMaterial",
+      "method": "POST",
+      "source": "QuarentineController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/QuarentineMP/AfficherallPrimarymatrialenquarentainebyid",
+      "method": "GET",
+      "source": "QuarentineController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/QuarentineMP/AfficherallPrimarymatrialenquarentaine",
+      "method": "GET",
+      "source": "QuarentineController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/QuarentineMP/updatestatus",
+      "method": "PUT",
+      "source": "QuarentineController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/QuarentineMP/updatestatusbyid",
+      "method": "PUT",
+      "source": "QuarentineController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/QuarentineMP/delete",
+      "method": "DELETE",
+      "source": "QuarentineController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Customer/getAllCustomer",
+      "method": "GET",
+      "source": "CustomerController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Customer/getCustomerbyid",
+      "method": "GET",
+      "source": "CustomerController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Customer/delete{id}",
+      "method": "GET",
+      "source": "CustomerController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Customer/add",
+      "method": "POST",
+      "source": "CustomerController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Customer/archiver",
+      "method": "POST",
+      "source": "CustomerController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Customer/desarchiver",
+      "method": "POST",
+      "source": "CustomerController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Customer/updateCustomer",
+      "method": "PUT",
+      "source": "CustomerController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Customer/api/Customer",
+      "method": "GET",
+      "source": "CustomerController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/users",
+      "method": "GET",
+      "source": "UserController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/users/{id}",
+      "method": "GET",
+      "source": "UserController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/users",
+      "method": "POST",
+      "source": "UserController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/users/{id}",
+      "method": "PUT",
+      "source": "UserController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/users/affect-role/{idUser}/{idRole}",
+      "method": "PUT",
+      "source": "UserController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/users/affect-details/{idUser}/{idDetails}",
+      "method": "PUT",
+      "source": "UserController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/users/{id}",
+      "method": "DELETE",
+      "source": "UserController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/users",
+      "method": "ALL",
+      "source": "UserController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/logintest/login",
+      "method": "POST",
+      "source": "AuthController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/logintest/register",
+      "method": "POST",
+      "source": "AuthController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/logintest",
+      "method": "POST",
+      "source": "AuthController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/logintest/auth",
+      "method": "ALL",
+      "source": "AuthController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/blclient/getall",
+      "method": "GET",
+      "source": "BLClientController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/blclient/allbyemail",
+      "method": "GET",
+      "source": "BLClientController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/blclient/api/blclient",
+      "method": "POST",
+      "source": "BLClientController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/lot/alllist",
+      "method": "GET",
+      "source": "LotController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/lot/api/lot",
+      "method": "POST",
+      "source": "LotController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/lot/add",
+      "method": "POST",
+      "source": "LotController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/lot/update",
+      "method": "POST",
+      "source": "LotController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/lot/getallByProviderNonArchiver",
+      "method": "GET",
+      "source": "LotController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/lot/getall",
+      "method": "GET",
+      "source": "LotController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/lot/getbyid",
+      "method": "GET",
+      "source": "LotController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/lot/getallNonArchiver",
+      "method": "GET",
+      "source": "LotController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/lot/update",
+      "method": "PUT",
+      "source": "LotController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/lot/archiver",
+      "method": "POST",
+      "source": "LotController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/lot/desarchiver",
+      "method": "POST",
+      "source": "LotController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/lot/supprimer",
+      "method": "DELETE",
+      "source": "LotController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Prefactory/api/Prefactory",
+      "method": "POST",
+      "source": "PrefactoryController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Prefactory/afficherall",
+      "method": "GET",
+      "source": "PrefactoryController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Prefactory/afficherbyid",
+      "method": "GET",
+      "source": "PrefactoryController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Prefactory/afficherallbyRH",
+      "method": "GET",
+      "source": "PrefactoryController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Prefactory/delete",
+      "method": "DELETE",
+      "source": "PrefactoryController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/factoryall/api/factoryall",
+      "method": "POST",
+      "source": "FactoryAllController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/factoryall/afficherall",
+      "method": "GET",
+      "source": "FactoryAllController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/factoryall/afficherallbyPM",
+      "method": "GET",
+      "source": "FactoryAllController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/factoryall/updatestatut",
+      "method": "PUT",
+      "source": "FactoryAllController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/factoryall/updatestatutbyid",
+      "method": "PUT",
+      "source": "FactoryAllController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/factoryall/calculreste",
+      "method": "PUT",
+      "source": "FactoryAllController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/unite",
+      "method": "GET",
+      "source": "UniteController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/unite/all",
+      "method": "GET",
+      "source": "UniteController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/hR/getAllHR",
+      "method": "GET",
+      "source": "HRController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/hR/getHRBYID",
+      "method": "GET",
+      "source": "HRController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/hR/add",
+      "method": "POST",
+      "source": "HRController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/hR/archiver",
+      "method": "POST",
+      "source": "HRController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/hR/desarchiver",
+      "method": "POST",
+      "source": "HRController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/hR/updateHR",
+      "method": "PUT",
+      "source": "HRController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/PackagingAll/archiver",
+      "method": "POST",
+      "source": "PackagingAllController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/PackagingAll/desarchiver",
+      "method": "POST",
+      "source": "PackagingAllController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/PackagingAll/api/PackagingAll",
+      "method": "POST",
+      "source": "PackagingAllController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/PackagingAll/modifier",
+      "method": "POST",
+      "source": "PackagingAllController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/PackagingAll/addpack",
+      "method": "POST",
+      "source": "PackagingAllController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/PackagingAll/getall",
+      "method": "GET",
+      "source": "PackagingAllController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/PackagingAll/getbyid",
+      "method": "GET",
+      "source": "PackagingAllController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/PackagingAll/update",
+      "method": "PUT",
+      "source": "PackagingAllController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/PackagingAll/delete",
+      "method": "PUT",
+      "source": "PackagingAllController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/blfournisseur/getall",
+      "method": "GET",
+      "source": "BLFournisseurController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/blfournisseur/api/blfournisseur",
+      "method": "POST",
+      "source": "BLFournisseurController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/contact/r\u00e9initialisationPassword",
+      "method": "GET",
+      "source": "ContactController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/contact/getByEmail",
+      "method": "GET",
+      "source": "ContactController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/basic_Material/getbasicmaterialbyid",
+      "method": "GET",
+      "source": "Basic_MaterialController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/basic_Material/api/basic_Material",
+      "method": "POST",
+      "source": "Basic_MaterialController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/basic_Material/archiver",
+      "method": "POST",
+      "source": "Basic_MaterialController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/basic_Material/desarchiver",
+      "method": "POST",
+      "source": "Basic_MaterialController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/basic_Material/getall",
+      "method": "GET",
+      "source": "Basic_MaterialController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/basic_Material/update",
+      "method": "PUT",
+      "source": "Basic_MaterialController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/basic_Material/delete",
+      "method": "DELETE",
+      "source": "Basic_MaterialController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Invoice_Details/api/Invoice_Details",
+      "method": "GET",
+      "source": "InvoiceDetailsController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Invoice_Details/delete{id}",
+      "method": "GET",
+      "source": "InvoiceDetailsController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Invoice_Details/updateInvoice",
+      "method": "PUT",
+      "source": "InvoiceDetailsController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Invoice_Details/getall",
+      "method": "GET",
+      "source": "InvoiceDetailsController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Invoice_Details/getallInvoiceDetailByMaterialPrimary",
+      "method": "GET",
+      "source": "InvoiceDetailsController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/gestionnaireprod/add",
+      "method": "POST",
+      "source": "GestionnaireProdController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/roles",
+      "method": "GET",
+      "source": "RoleController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/roles/{id}",
+      "method": "GET",
+      "source": "RoleController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/roles",
+      "method": "POST",
+      "source": "RoleController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/roles/{id}",
+      "method": "PUT",
+      "source": "RoleController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/roles/{id}",
+      "method": "DELETE",
+      "source": "RoleController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/roles",
+      "method": "ALL",
+      "source": "RoleController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/bcclient/getall",
+      "method": "GET",
+      "source": "BCClientController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/bcclient/getBCClientbyid",
+      "method": "GET",
+      "source": "BCClientController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/bcclient/getbyemail",
+      "method": "GET",
+      "source": "BCClientController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/bcclient/archiver",
+      "method": "POST",
+      "source": "BCClientController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/bcclient/desarchiver",
+      "method": "POST",
+      "source": "BCClientController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/bcclient/api/bcclient",
+      "method": "POST",
+      "source": "BCClientController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/bcclient/nbrBCommandeClientValide",
+      "method": "GET",
+      "source": "BCClientController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/bcclient/NbrBCommandeClientEnattente",
+      "method": "GET",
+      "source": "BCClientController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/bcclient/updateBcclient",
+      "method": "PUT",
+      "source": "BCClientController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/bcclient/addbcclientconnecte",
+      "method": "POST",
+      "source": "BCClientController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/rejection/afficherAll",
+      "method": "GET",
+      "source": "RejectionController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/rejection/afficherlistepackegerejection",
+      "method": "GET",
+      "source": "RejectionController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/rejection/afficherlisteMPrejection",
+      "method": "GET",
+      "source": "RejectionController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/rejection/afficherlistePRrejection",
+      "method": "GET",
+      "source": "RejectionController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/rejection/compteurlistePRrejection",
+      "method": "GET",
+      "source": "RejectionController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/rejection/compteurlisteMPrejection",
+      "method": "GET",
+      "source": "RejectionController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/rejection/compteurlistepackegerejection",
+      "method": "GET",
+      "source": "RejectionController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/rejection/compteurtouslaliste",
+      "method": "GET",
+      "source": "RejectionController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/rejection/api/rejection",
+      "method": "POST",
+      "source": "RejectionController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/rejection/uploadanalyseproduit",
+      "method": "POST",
+      "source": "RejectionController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/rejection/RejecterMatierepremiere",
+      "method": "POST",
+      "source": "RejectionController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/rejection/RejecterProduit",
+      "method": "POST",
+      "source": "RejectionController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/rejection/RejecterPackaging",
+      "method": "POST",
+      "source": "RejectionController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/rejection/nbrProduitsRejet\u00e9s",
+      "method": "GET",
+      "source": "RejectionController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/PrimaryMatrial/archiver",
+      "method": "POST",
+      "source": "Primary_MatrialController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/PrimaryMatrial/desarchiver",
+      "method": "POST",
+      "source": "Primary_MatrialController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/PrimaryMatrial/api/PrimaryMatrial",
+      "method": "POST",
+      "source": "Primary_MatrialController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/PrimaryMatrial/count",
+      "method": "GET",
+      "source": "Primary_MatrialController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/PrimaryMatrial/afficherall",
+      "method": "GET",
+      "source": "Primary_MatrialController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/PrimaryMatrial/afficherallbyid",
+      "method": "GET",
+      "source": "Primary_MatrialController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/PrimaryMatrial/nbrPrimaryMatrial",
+      "method": "GET",
+      "source": "Primary_MatrialController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/PrimaryMatrial/afficherallbymatierebasic",
+      "method": "GET",
+      "source": "Primary_MatrialController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/PrimaryMatrial/afficherbyLot",
+      "method": "GET",
+      "source": "Primary_MatrialController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/PrimaryMatrial/update",
+      "method": "PUT",
+      "source": "Primary_MatrialController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/PrimaryMatrial/delete",
+      "method": "DELETE",
+      "source": "Primary_MatrialController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/taxation/getall",
+      "method": "GET",
+      "source": "TaxationController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/ProductAll/updatePruduct",
+      "method": "GET",
+      "source": "ProductAllController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/ProductAll/getAll",
+      "method": "GET",
+      "source": "ProductAllController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/ProductAll/getAllProduct",
+      "method": "GET",
+      "source": "ProductAllController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/ProductAll/getbyid",
+      "method": "GET",
+      "source": "ProductAllController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/ProductAll/add",
+      "method": "POST",
+      "source": "ProductAllController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/ProductAll/archiver",
+      "method": "POST",
+      "source": "ProductAllController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/ProductAll/desarchiver",
+      "method": "POST",
+      "source": "ProductAllController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/ProductAll/api/ProductAll",
+      "method": "GET",
+      "source": "ProductAllController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/ProductAll/nbrProduct",
+      "method": "GET",
+      "source": "ProductAllController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details",
+      "method": "GET",
+      "source": "UserDetailsController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details/{id}",
+      "method": "GET",
+      "source": "UserDetailsController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details",
+      "method": "POST",
+      "source": "UserDetailsController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details/{id}",
+      "method": "PUT",
+      "source": "UserDetailsController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details/{id}",
+      "method": "DELETE",
+      "source": "UserDetailsController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/user-details",
+      "method": "ALL",
+      "source": "UserDetailsController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Reposit/desarchiver",
+      "method": "POST",
+      "source": "RepositController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Reposit/archiver",
+      "method": "POST",
+      "source": "RepositController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Reposit/api/Reposit",
+      "method": "POST",
+      "source": "RepositController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Reposit/add",
+      "method": "POST",
+      "source": "RepositController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Reposit/update",
+      "method": "PUT",
+      "source": "RepositController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Reposit/delete",
+      "method": "DELETE",
+      "source": "RepositController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Reposit/Afficherall",
+      "method": "GET",
+      "source": "RepositController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Reposit/Afficherallbyid",
+      "method": "GET",
+      "source": "RepositController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Provider/archiver",
+      "method": "POST",
+      "source": "ProviderController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Provider/desarchiver",
+      "method": "POST",
+      "source": "ProviderController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Provider/api/Provider",
+      "method": "POST",
+      "source": "ProviderController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Provider/update",
+      "method": "PUT",
+      "source": "ProviderController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Provider/afficherbyid",
+      "method": "GET",
+      "source": "ProviderController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Provider/afficherbyemail",
+      "method": "GET",
+      "source": "ProviderController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Provider/afficherall",
+      "method": "GET",
+      "source": "ProviderController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Provider/nbrProvider",
+      "method": "GET",
+      "source": "ProviderController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/api/Provider/delete",
+      "method": "DELETE",
+      "source": "ProviderController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/invoice/delete{id}",
+      "method": "GET",
+      "source": "InvoiceController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/invoice",
+      "method": "POST",
+      "source": "InvoiceController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/invoice/addInvoiceProvider",
+      "method": "POST",
+      "source": "InvoiceController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/invoice/updateInvoice",
+      "method": "PUT",
+      "source": "InvoiceController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/invoice/updateStatus",
+      "method": "PUT",
+      "source": "InvoiceController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/invoice/getall",
+      "method": "GET",
+      "source": "InvoiceController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/invoice/getallByStatus",
+      "method": "GET",
+      "source": "InvoiceController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/invoice/getallByDescription",
+      "method": "GET",
+      "source": "InvoiceController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/invoice/getallByEmail",
+      "method": "GET",
+      "source": "InvoiceController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/invoice/getallInvoiceDetailByProduct",
+      "method": "GET",
+      "source": "InvoiceController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/invoice/mailBonCommandeFournisseur",
+      "method": "GET",
+      "source": "InvoiceController",
+      "project": "kairos_back",
+      "type": "backend"
+    },
+    {
+      "path": "/authentication/authentication",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/authentication/admin",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/authentication/customer",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/authentication/Gestionnaire_Production",
+      "method": "GET",
+      "source": "Angular/app-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/primaryMatter",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/primaryMatter/add",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/primaryMatter/edit/:id",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/humainRessources",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/humainRessources/add",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/humainRessources/edit/:id",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/providers",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/providers/add",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/providers/edit/:id",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/providers/bon-de-commande",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/providers/add-bon-de-commande",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/providers/bl-fournisseur",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/bon-de-commande-fournisseur/edit/:id",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/clients",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/clients/add",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/clients/edit/:id",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/facture",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/bon-de-commande-client",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/add-bon-de-commande",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/bon-de-commande-client/edit/:id",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/bl-client",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/lots",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/lots/add",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/lot/edit/:id",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/depot",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/depot/add",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/depot/edit",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/packaging",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/packaging/add",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/packaging/edit",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/basicMatter",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/basicMatter/add",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/basicMatter/edit/:id",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/quarantaine",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/quarantine/primary-matter",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/quarantine/produit",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/quarantine/add-primary-matter",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/transformation",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/transformation/matiere-transformer",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/transformation/matiere-enproduction",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/rejection",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/produit",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/devis",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/add-devis",
+      "method": "GET",
+      "source": "Angular/admin-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/bon-de-commande",
+      "method": "GET",
+      "source": "Angular/costumer-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/bondecommandeclient",
+      "method": "GET",
+      "source": "Angular/costumer-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/bondelivraisonclient",
+      "method": "GET",
+      "source": "Angular/costumer-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/add-devis",
+      "method": "GET",
+      "source": "Angular/costumer-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/login",
+      "method": "GET",
+      "source": "Angular/authentication.routing.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/forgetpsw",
+      "method": "GET",
+      "source": "Angular/authentication.routing.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/clients",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/clients/add",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/clients/edit/:id",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/bon-de-commande-client",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/bl-client",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/providers",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/providers/add",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/providers/edit/:id",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/providers/bon-de-commande",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/providers/bl-fournisseur",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/depot",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/depot/add",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/depot/edit",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/lots",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/lots/add",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/lot/edit/:id",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/basicMatter",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/basicMatter/add",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/primaryMatter",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/primaryMatter/add",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/primaryMatter/edit/:id",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/packaging",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/packaging/add",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/packaging/edit",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/quarantaine",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/quarantaine/primary-matter",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/quarantaine/produit",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/quarantaine/add-primary-matter",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/transformation",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/transformation/matiere-transformer",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/transformation/matiere-enproduction",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/rejection",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    },
+    {
+      "path": "/produit",
+      "method": "GET",
+      "source": "Angular/gestionproduction-routing.module.ts",
+      "project": "kairos_front",
+      "type": "frontend"
+    }
+  ],
+  "fp_exceptions": [
+    {
+      "project": "association_back",
+      "type": "backend_paths",
+      "prefixes": [
+        "/adress",
+        "/adress/GetAll",
+        "/adress/delete",
+        "/adress/find",
+        "/adress/getadress",
+        "/adress/save",
+        "/adress/trouve",
+        "/adress/updat",
+        "/auth",
+        "/auth/login",
+        "/auth/register",
+        "/auth/verif",
+        "/clients/resetPassword",
+        "/event",
+        "/event/affect-adress",
+        "/event/delete",
+        "/event/get",
+        "/event/save",
+        "/event/updat",
+        "/event/upload_photo_c",
+        "/event/{id}",
+        "/images/files",
+        "/images/upload",
+        "/images/upload_photo_c",
+        "/local",
+        "/local/affect-adress",
+        "/local/{id}",
+        "/notification/token",
+        "/notification/topic",
+        "/pass/change_password",
+        "/roles",
+        "/roles/{id}",
+        "/sendNotificationForUserNotPointedToday",
+        "/user-details",
+        "/user-details/Dto",
+        "/user-details/GetAll",
+        "/user-details/affect-adress",
+        "/user-details/ajoutd",
+        "/user-details/ajoutdetails",
+        "/user-details/detail",
+        "/user-details/detailByIdUser",
+        "/user-details/fin",
+        "/user-details/{id}"
+      ],
+      "route_count": 55,
+      "description": "All API endpoints from association_back"
+    },
+    {
+      "project": "idts_back",
+      "type": "backend_paths",
+      "prefixes": [
+        "/auth",
+        "/auth/login",
+        "/auth/register",
+        "/chantUser",
+        "/chantUser/affecterChefChantierToChantier",
+        "/chantUser/getChantierByUserAndDate",
+        "/chantUser/getChefChantierAffecterEnCours",
+        "/chantUser/getQrCodeByUserAndChantier",
+        "/chantUser/{id}",
+        "/chantiers",
+        "/chantiers/{id}",
+        "/clients",
+        "/clients/{id}",
+        "/factures",
+        "/factures/getFactureById",
+        "/factures/getFacturesByChantierAndDate",
+        "/factures/getFacturesByDate",
+        "/factures/getFacturesByFournisseurAndDate",
+        "/factures/getFacturesByUserAndDate",
+        "/factures/getFacturesValidByChantierAndDate",
+        "/factures/valider",
+        "/factures/{id}",
+        "/fileFacture",
+        "/fournisseurs",
+        "/fournisseurs/{id}",
+        "/images",
+        "/notification",
+        "/notification/deleteAllNotificationByUser",
+        "/notification/getCountOpenNotificationByUser",
+        "/notification/getNotificationByUser",
+        "/notification/openAllNotificationByUser",
+        "/notification/openNotification",
+        "/notification/token",
+        "/notification/topic",
+        "/notification/{id}",
+        "/paye",
+        "/paye/CountSumDespensesByChantier",
+        "/paye/CountSumfacturesByChantier",
+        "/paye/countHJ",
+        "/paye/countMasseSalariales",
+        "/paye/countSituation",
+        "/paye/masseSalarialesByUser",
+        "/pointage",
+        "/pointage/dividePointage",
+        "/pointage/getIdsUserInChantierInDate",
+        "/pointage/getOuvrierDisponibleInDate",
+        "/pointage/getPointageByDateAndConfirmedIsFalse",
+        "/pointage/getPointageByEmailOuvrierAndDate",
+        "/pointage/getPointageByIdChantierAndDate",
+        "/pointage/getPointagePointedIsTrueByIdAndDate",
+        "/pointage/getPointageUserByIdChantierAndDate",
+        "/pointage/savePointage",
+        "/pointage/savePointagesByDuree",
+        "/pointage/updateChantierPointageByID",
+        "/pointage/updatePointageByID",
+        "/pointage/verif",
+        "/pointage/{id}",
+        "/pointageChefChantierAndConducteur",
+        "/pointageChefChantierAndConducteur/getChefChantierConducteurNoPointedByDate",
+        "/pointageChefChantierAndConducteur/getPointageByChefConducteurByDateAndEmail",
+        "/pointageChefChantierAndConducteur/getPointageChefConducteurByDate",
+        "/pointageChefChantierAndConducteur/savePointagesChefChantierAndConducteurByDuree",
+        "/pointageChefChantierAndConducteur/updatePointageChefChantierAndConducteurByID",
+        "/pointageChefChantierAndConducteur/{id}",
+        "/remboursement",
+        "/remboursement/getRemboursementByDate",
+        "/remboursement/getRemboursementByFacture",
+        "/remboursement/getRemboursementByUserAndDate",
+        "/remboursement/payerRemboursement",
+        "/remboursement/updateRemboursement",
+        "/remboursement/validerRemboursement",
+        "/remboursement/{id}",
+        "/roles",
+        "/roles/{id}",
+        "/salaire",
+        "/salaire/findUserSalaireByUser",
+        "/salaire/{id}",
+        "/sendNotificationForUserNotPointedToday",
+        "/tache",
+        "/tache/UpdateTache",
+        "/tache/getAllTachesFromToday",
+        "/tache/getChantierWithTache",
+        "/tache/getTachesByUserByStartDate",
+        "/tache/getTachesEnCoursByChantier",
+        "/tache/saveTache",
+        "/user-details",
+        "/user-details/findImageUser",
+        "/user-details/findUserDetailsByUser",
+        "/user-details/{id}",
+        "/users",
+        "/users/affect-details",
+        "/users/affect-role",
+        "/users/getAllChefChantier",
+        "/users/getAllOuvrier",
+        "/users/getAllUsers",
+        "/users/getOuvrierWithPointage{idUser}",
+        "/users/getUserByEmail",
+        "/users/getUserById",
+        "/users/{id}"
+      ],
+      "route_count": 99,
+      "description": "All API endpoints from idts_back"
+    },
+    {
+      "project": "kairos_back",
+      "type": "backend_paths",
+      "prefixes": [
+        "/api/Customer",
+        "/api/Invoice_Details",
+        "/api/PackagingAll",
+        "/api/Prefactory",
+        "/api/PrimaryMatrial",
+        "/api/ProductAll",
+        "/api/Provider",
+        "/api/QuarentineMP",
+        "/api/QuarentinePr",
+        "/api/Reposit",
+        "/api/basic_Material",
+        "/api/bcclient",
+        "/api/bcfournisseur",
+        "/api/blclient",
+        "/api/blfournisseur",
+        "/api/cotation",
+        "/api/currency",
+        "/api/factoryall",
+        "/api/lot",
+        "/api/rejection",
+        "/api/taxation",
+        "/contact/getByEmail",
+        "/contact/r\u00e9initialisationPassword",
+        "/gestionnaireprod/add",
+        "/hR/add",
+        "/hR/archiver",
+        "/hR/desarchiver",
+        "/hR/getAllHR",
+        "/hR/getHRBYID",
+        "/hR/updateHR",
+        "/invoice",
+        "/invoice/addInvoiceProvider",
+        "/invoice/delete{id}",
+        "/invoice/getall",
+        "/invoice/getallByDescription",
+        "/invoice/getallByEmail",
+        "/invoice/getallByStatus",
+        "/invoice/getallInvoiceDetailByProduct",
+        "/invoice/mailBonCommandeFournisseur",
+        "/invoice/updateInvoice",
+        "/invoice/updateStatus",
+        "/logintest",
+        "/logintest/auth",
+        "/logintest/login",
+        "/logintest/register",
+        "/roles",
+        "/roles/{id}",
+        "/unite",
+        "/unite/all",
+        "/user-details",
+        "/user-details/{id}",
+        "/users",
+        "/users/affect-details",
+        "/users/affect-role",
+        "/users/{id}"
+      ],
+      "route_count": 187,
+      "description": "All API endpoints from kairos_back"
+    },
+    {
+      "project": "association_front",
+      "type": "spa_routes",
+      "prefixes": [
+        "/Register",
+        "/about",
+        "/adresse",
+        "/authGuard",
+        "/blog-right-sidebar",
+        "/changemdp",
+        "/chat",
+        "/contact",
+        "/dashbord",
+        "/details",
+        "/error",
+        "/forgotlogin",
+        "/gestionadherent1/:id",
+        "/gestionadherents",
+        "/gestionevent",
+        "/home-three",
+        "/home-two",
+        "/login",
+        "/map",
+        "/map1",
+        "/pricing",
+        "/profile",
+        "/profilee",
+        "/recent-project",
+        "/reset/finish",
+        "/service",
+        "/service-details",
+        "/service-three",
+        "/service-two",
+        "/team",
+        "/validercode"
+      ],
+      "route_count": 34,
+      "description": "All Angular SPA routes from association_front"
+    },
+    {
+      "project": "idts_front",
+      "type": "spa_routes",
+      "prefixes": [
+        "/changePassword",
+        "/dashboard",
+        "/dashboard/affectOuvrier",
+        "/dashboard/conducteur",
+        "/dashboard/monPointage",
+        "/dashboard/pointage",
+        "/dashboard/rh",
+        "/erreur",
+        "/forgetPassword",
+        "/login",
+        "/profile",
+        "/reset/finish"
+      ],
+      "route_count": 33,
+      "description": "All Angular SPA routes from idts_front"
+    },
+    {
+      "project": "kairos_front",
+      "type": "spa_routes",
+      "prefixes": [
+        "/add-bon-de-commande",
+        "/add-devis",
+        "/authentication/Gestionnaire_Production",
+        "/authentication/admin",
+        "/authentication/authentication",
+        "/authentication/customer",
+        "/basicMatter",
+        "/basicMatter/add",
+        "/basicMatter/edit",
+        "/bl-client",
+        "/bon-de-commande",
+        "/bon-de-commande-client",
+        "/bon-de-commande-client/edit",
+        "/bon-de-commande-fournisseur/edit",
+        "/bondecommandeclient",
+        "/bondelivraisonclient",
+        "/clients",
+        "/clients/add",
+        "/clients/edit",
+        "/depot",
+        "/depot/add",
+        "/depot/edit",
+        "/devis",
+        "/facture",
+        "/forgetpsw",
+        "/humainRessources",
+        "/humainRessources/add",
+        "/humainRessources/edit",
+        "/login",
+        "/lot/edit",
+        "/lots",
+        "/lots/add",
+        "/packaging",
+        "/packaging/add",
+        "/packaging/edit",
+        "/primaryMatter",
+        "/primaryMatter/add",
+        "/primaryMatter/edit",
+        "/produit",
+        "/providers",
+        "/providers/add",
+        "/providers/add-bon-de-commande",
+        "/providers/bl-fournisseur",
+        "/providers/bon-de-commande",
+        "/providers/edit",
+        "/quarantaine",
+        "/quarantaine/add-primary-matter",
+        "/quarantaine/primary-matter",
+        "/quarantaine/produit",
+        "/quarantine/add-primary-matter",
+        "/quarantine/primary-matter",
+        "/quarantine/produit",
+        "/rejection",
+        "/transformation",
+        "/transformation/matiere-enproduction",
+        "/transformation/matiere-transformer"
+      ],
+      "route_count": 87,
+      "description": "All Angular SPA routes from kairos_front"
+    }
+  ],
+  "stats": {
+    "total_routes": 548,
+    "backend_routes": 394,
+    "frontend_routes": 154,
+    "by_project": {
+      "kairos_front": 87,
+      "association_front": 34,
+      "idts_front": 33,
+      "idts_back": 127,
+      "kairos_back": 200,
+      "association_back": 67
+    }
+  }
+}

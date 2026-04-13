@@ -1,0 +1,986 @@
+"""
+BeeWAF Security Policy Dashboard — F5 BIG-IP ASM Style
+=======================================================
+Web UI + REST API mirroring F5 ASM management interface:
+- Security Policy editor (enforcement mode, readiness)
+- Attack Signatures manager (staging/enabled/disabled)
+- Exception Builder (URL/param/header/cookie/IP scope)
+- Violation Browser (with feedback: FP/Attack/Undecided)
+- Blocking Settings (per-violation alarm/block/learn)
+- Trusted & Disallowed IPs
+- Policy Builder (learning suggestions)
+- Policy Import/Export
+"""
+
+import json
+import os
+import subprocess
+import time
+from typing import Optional
+
+from fastapi import APIRouter, Request, Query, UploadFile, File
+from fastapi.responses import HTMLResponse, JSONResponse
+
+from waf import fp_manager
+from waf import auto_allowlist
+# v8.0: Route Registry for centralized FP management
+from waf import route_registry
+
+router = APIRouter(prefix="/fp-dashboard", tags=["fp-dashboard"])
+
+DASHBOARD_HTML = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BeeWAF Security Policy Manager</title>
+<style>
+:root{--bg:#0f1117;--card:#1a1d27;--border:#2a2d3a;--text:#e1e4ed;--muted:#8b8fa3;--primary:#6c8cff;--danger:#ff6b6b;--success:#51cf66;--warning:#fcc419;--info:#22b8cf;--orange:#ff922b}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+.nav{background:var(--card);border-bottom:1px solid var(--border);padding:10px 20px;display:flex;align-items:center;gap:4px;position:sticky;top:0;z-index:100;flex-wrap:wrap}
+.nav h1{font-size:15px;color:var(--primary);margin-right:12px;white-space:nowrap}
+.nav a{color:var(--muted);text-decoration:none;font-size:12px;padding:5px 10px;border-radius:4px;transition:all .2s;white-space:nowrap}
+.nav a:hover,.nav a.active{color:var(--text);background:rgba(108,140,255,.1)}
+.container{max-width:1400px;margin:0 auto;padding:16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:16px}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px}
+.stat-card .label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.stat-card .value{font-size:22px;font-weight:700;margin-top:2px}
+.stat-card .sub{font-size:10px;color:var(--muted);margin-top:2px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;margin-bottom:16px}
+.card h2{font-size:14px;margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.badge{display:inline-block;padding:2px 7px;border-radius:3px;font-size:10px;font-weight:600}
+.badge-blocking{background:rgba(255,107,107,.15);color:var(--danger)}
+.badge-transparent{background:rgba(252,196,25,.15);color:var(--warning)}
+.badge-learning{background:rgba(34,184,207,.15);color:var(--info)}
+.badge-enabled{background:rgba(81,207,102,.15);color:var(--success)}
+.badge-staging{background:rgba(34,184,207,.15);color:var(--info)}
+.badge-disabled{background:rgba(139,143,163,.15);color:var(--muted)}
+.badge-pending{background:rgba(252,196,25,.15);color:var(--warning)}
+.badge-approved{background:rgba(81,207,102,.15);color:var(--success)}
+.badge-rejected{background:rgba(255,107,107,.15);color:var(--danger)}
+.badge-fp{background:rgba(255,107,107,.15);color:var(--danger)}
+.badge-attack{background:rgba(81,207,102,.15);color:var(--success)}
+.badge-undecided{background:rgba(139,143,163,.15);color:var(--muted)}
+.badge-critical{background:rgba(255,107,107,.15);color:var(--danger)}
+.badge-high{background:rgba(255,146,43,.15);color:var(--orange)}
+.badge-medium{background:rgba(252,196,25,.15);color:var(--warning)}
+.badge-low{background:rgba(139,143,163,.15);color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;padding:8px 10px;color:var(--muted);font-weight:500;border-bottom:1px solid var(--border);font-size:10px;text-transform:uppercase;letter-spacing:.5px}
+td{padding:8px 10px;border-bottom:1px solid var(--border)}
+tr:hover td{background:rgba(108,140,255,.03)}
+.btn{display:inline-flex;align-items:center;gap:4px;padding:5px 12px;border-radius:4px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer;font-size:11px;transition:all .2s}
+.btn:hover{border-color:var(--primary);color:var(--primary)}
+.btn-primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn-danger{border-color:var(--danger);color:var(--danger)}
+.btn-danger:hover{background:rgba(255,107,107,.1)}
+.btn-success{border-color:var(--success);color:var(--success)}
+.btn-success:hover{background:rgba(81,207,102,.1)}
+.btn-sm{padding:3px 8px;font-size:10px}
+.actions{display:flex;gap:4px;flex-wrap:wrap}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;align-items:center;justify-content:center}
+.modal-overlay.show{display:flex}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:20px;width:90%;max-width:520px;max-height:80vh;overflow-y:auto}
+.modal h3{margin-bottom:12px;font-size:14px}
+.form-group{margin-bottom:10px}
+.form-group label{display:block;font-size:11px;color:var(--muted);margin-bottom:3px}
+.form-group input,.form-group select,.form-group textarea{width:100%;padding:6px 10px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:12px}
+.form-group textarea{min-height:50px;resize:vertical}
+.form-group .hint{font-size:10px;color:var(--muted);margin-top:2px}
+.tab-content{display:none}.tab-content.active{display:block}
+.readiness-bar{height:8px;border-radius:4px;background:var(--border);overflow:hidden;margin-top:4px}
+.readiness-fill{height:100%;border-radius:4px;transition:width .3s}
+.tag{display:inline-block;padding:1px 5px;border-radius:3px;font-size:9px;margin:1px;background:rgba(108,140,255,.1);color:var(--primary)}
+.empty{text-align:center;padding:30px;color:var(--muted);font-size:12px}
+.chart-container{height:100px;display:flex;align-items:flex-end;gap:2px;padding:6px 0}
+.chart-bar{background:var(--primary);border-radius:2px 2px 0 0;min-width:6px;transition:height .3s;opacity:.7}
+.chart-bar:hover{opacity:1}
+.chart-label{font-size:8px;color:var(--muted);text-align:center;margin-top:1px}
+.toggle{display:inline-flex;border:1px solid var(--border);border-radius:4px;overflow:hidden}
+.toggle button{padding:4px 10px;background:transparent;border:none;color:var(--muted);cursor:pointer;font-size:11px}
+.toggle button.active{background:var(--primary);color:#fff}
+.search{padding:5px 10px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:11px;width:200px}
+</style>
+</head>
+<body>
+<div class="nav">
+<h1>BeeWAF ASM</h1>
+<a href="#" onclick="showTab('policy')" class="active" id="nav-policy">Policy</a>
+<a href="#" onclick="showTab('signatures')" id="nav-signatures">Signatures</a>
+<a href="#" onclick="showTab('exceptions')" id="nav-exceptions">Exceptions</a>
+<a href="#" onclick="showTab('violations')" id="nav-violations">Violations</a>
+<a href="#" onclick="showTab('blocking')" id="nav-blocking">Blocking</a>
+<a href="#" onclick="showTab('ips')" id="nav-ips">IPs</a>
+<a href="#" onclick="showTab('learning')" id="nav-learning">Learning</a>
+ <a href="#" onclick="showTab('autotune')" id="nav-autotune">Auto-Tune</a>
+ <a href="#" onclick="showTab('discover')" id="nav-discover">Auto-Discover</a>
+ <a href="#" onclick="showTab('export')" id="nav-export">Import/Export</a>
+</div>
+<div class="container">
+<div id="tab-policy" class="tab-content active">
+<div class="stats" id="policy-stats"></div>
+<div class="card"><h2>Enforcement Mode</h2><div id="enforcement-mode"></div></div>
+<div class="card"><h2>Readiness Score</h2><div id="readiness"></div></div>
+<div class="card"><h2>Hourly Violations</h2><div class="chart-container" id="hourly-chart"></div></div>
+<div class="card"><h2>Top Violation Sources</h2><div id="top-reasons"></div></div>
+</div>
+<div id="tab-signatures" class="tab-content">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+<h2 style="margin:0;font-size:14px">Attack Signatures</h2>
+<div style="display:flex;gap:8px;align-items:center">
+<input class="search" id="sig-search" placeholder="Search signatures..." oninput="loadSignatures()">
+<button class="btn btn-primary" onclick="showModal('signature')">+ Staging Rule</button>
+</div>
+</div>
+<div class="toggle" id="sig-filter"><button class="active" onclick="filterSigs('all',this)">All</button><button onclick="filterSigs('enabled',this)">Enabled</button><button onclick="filterSigs('staging',this)">Staging</button><button onclick="filterSigs('disabled',this)">Disabled</button></div>
+<div class="card" style="margin-top:10px;padding:0"><table id="sig-table"><thead><tr><th>Signature</th><th>Category</th><th>Mode</th><th>Severity</th><th>Hits</th><th>FP Rate</th><th>Confidence</th><th>Actions</th></tr></thead><tbody></tbody></table></div>
+</div>
+<div id="tab-exceptions" class="tab-content">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+<h2 style="margin:0;font-size:14px">Policy Exceptions</h2>
+<button class="btn btn-primary" onclick="showModal('exception')">+ New Exception</button>
+</div>
+<div class="card" style="padding:0"><table id="exc-table"><thead><tr><th>Name</th><th>Scope</th><th>Signatures</th><th>Status</th><th>Hits</th><th>Expires</th><th>Source</th><th>Actions</th></tr></thead><tbody></tbody></table></div>
+</div>
+<div id="tab-violations" class="tab-content">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+<h2 style="margin:0;font-size:14px">Violation Browser</h2>
+<div class="toggle" id="vio-filter"><button class="active" onclick="filterVios('all',this)">All</button><button onclick="filterVios('fp',this)">FP</button><button onclick="filterVios('attack',this)">Attack</button><button onclick="filterVios('undecided',this)">Undecided</button></div>
+</div>
+<div class="card" style="padding:0"><table id="vio-table"><thead><tr><th>Time</th><th>IP</th><th>Method</th><th>URL</th><th>Reason</th><th>Type</th><th>Severity</th><th>Feedback</th><th>Actions</th></tr></thead><tbody></tbody></table></div>
+</div>
+<div id="tab-blocking" class="tab-content">
+<div class="card"><h2>Blocking Settings (Per-Violation Type)</h2><p style="font-size:11px;color:var(--muted);margin-bottom:12px">Configure alarm/block/learn for each violation type — mirrors F5 ASM blocking settings</p><table id="blocking-table"><thead><tr><th>Violation Type</th><th>Alarm</th><th>Block</th><th>Learn</th></tr></thead><tbody></tbody></table></div>
+</div>
+<div id="tab-ips" class="tab-content">
+<div style="display:flex;gap:20px">
+<div style="flex:1"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0;font-size:14px">Trusted IPs</h2><button class="btn btn-sm btn-primary" onclick="showModal('trusted_ip')">+ Add</button></div><div class="card" style="padding:0"><table id="trusted-table"><thead><tr><th>IP</th><th>Description</th><th>Added By</th><th>Status</th><th>Actions</th></tr></thead><tbody></tbody></table></div></div>
+<div style="flex:1"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0;font-size:14px">Disallowed IPs</h2><button class="btn btn-sm btn-danger" onclick="showModal('disallowed_ip')">+ Add</button></div><div class="card" style="padding:0"><table id="disallowed-table"><thead><tr><th>IP</th><th>Description</th><th>Added By</th><th>Status</th><th>Actions</th></tr></thead><tbody></tbody></table></div></div>
+</div>
+</div>
+<div id="tab-learning" class="tab-content">
+<div class="card"><h2>Policy Builder — Learning Suggestions</h2><p style="font-size:11px;color:var(--muted);margin-bottom:12px">Auto-discovered patterns from live traffic. Accept to create exceptions — mirrors F5 ASM Policy Builder</p><table id="learning-table"><thead><tr><th>Entity</th><th>Type</th><th>Hits</th><th>Stable</th><th>Confidence</th><th>Suggestion</th><th>Actions</th></tr></thead><tbody></tbody></table></div>
+</div>
+<div id="tab-autotune" class="tab-content">
+<div class="card"><h2>Auto-Tuning Configuration</h2><div id="autotune-config"></div></div>
+<div class="card"><h2>Threshold Overrides</h2><table id="threshold-table"><thead><tr><th>Signature</th><th>Threshold</th><th>Actions</th></tr></thead><tbody></tbody></table></div>
+<div class="card"><h2>Adjustment History</h2><table id="tuning-history-table"><thead><tr><th>Time</th><th>Signature</th><th>Old</th><th>New</th><th>Trigger</th></tr></thead><tbody></tbody></table></div>
+</div>
+ <div id="tab-discover" class="tab-content">
+ <div class="card"><h2>🔄 Route Auto-Discovery — Zero-Code FP Elimination</h2>
+ <p style="font-size:11px;color:var(--muted);margin-bottom:12px">
+ Auto-detects ALL projects in <code>/home/kali/pfe/</code> (Java Spring Boot + Angular), scrapes their routes, and creates FP exceptions automatically. No code changes needed.</p>
+ <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+ <button class="btn btn-primary" onclick="scrapeRoutes()">1. Scrape Routes</button>
+ <button class="btn btn-success" onclick="populateFP()">2. Populate FP Exceptions</button>
+ <button class="btn" style="background:var(--success);border-color:var(--success);color:#fff" onclick="scrapeAndApply()">⚡ One-Click (Scrape + Apply)</button>
+ </div>
+ <div id="disc-status" style="font-size:11px;color:var(--muted);margin-bottom:8px;white-space:pre-line"></div></div>
+ <div class="card"><h2>📊 Scraped Routes by Project</h2><div id="project-routes" style="font-size:11px"></div></div>
+ <div class="card"><h2>🛡️ FP Exceptions (Auto-Generated)</h2><table id="disc-table"><thead><tr><th>Project</th><th>Type</th><th>Routes</th><th>Prefixes</th><th>Categories Ignored</th></tr></thead><tbody></tbody></table></div>
+ </div>
+ <div id="tab-export" class="tab-content">
+<div class="card"><h2>Policy Import / Export</h2><div style="display:flex;gap:10px;margin-bottom:12px"><button class="btn btn-primary" onclick="exportPolicy()">Export Current Policy</button><label class="btn" style="cursor:pointer">Import Policy <input type="file" accept=".json" style="display:none" onchange="importPolicy(event)"></label></div><textarea id="policy-json" style="width:100%;min-height:300px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:11px;font-family:monospace" readonly></textarea></div>
+<div class="card"><h2>Version History</h2><table id="versions-table"><thead><tr><th>Version</th><th>Time</th><th>Description</th></tr></thead><tbody></tbody></table></div>
+</div>
+</div>
+<div class="modal-overlay" id="modal-overlay" onclick="if(event.target===this)closeModal()">
+<div class="modal" id="modal-content"></div>
+</div>
+<script>
+const API='/fp-dashboard/api';
+let _sigFilter='all',_vioFilter='all';
+function showTab(t){document.querySelectorAll('.tab-content').forEach(e=>e.classList.remove('active'));document.querySelectorAll('.nav a').forEach(e=>e.classList.remove('active'));document.getElementById('tab-'+t).classList.add('active');document.getElementById('nav-'+t).classList.add('active');loadTab(t)}
+async function api(p,o){const r=await fetch(API+p,o);return r.json()}
+function fmtTime(ts){if(!ts)return'-';const d=new Date(ts*1000);return d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+' '+d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})}
+function fmtDur(s){if(!s||s<=0)return'-';if(s<60)return Math.round(s)+'s';if(s<3600)return Math.round(s/60)+'m';if(s<86400)return Math.round(s/3600)+'h';return Math.round(s/86400)+'d'}
+function sevBadge(s){const m={critical:'badge-critical',high:'badge-high',medium:'badge-medium',low:'badge-low'};return'<span class="badge '+(m[s]||'')+'">'+s+'</span>'}
+function modeBadge(m){const map={enabled:'badge-enabled',staging:'badge-staging',disabled:'badge-disabled'};return'<span class="badge '+(map[m]||'')+'">'+m+'</span>'}
+function fbBadge(f){const m={false_positive:'badge-fp','false_positive':'badge-fp',confirmed_attack:'badge-attack',undecided:'badge-undecided'};return'<span class="badge '+(m[f]||'')+'">'+f.replace('_',' ')+'</span>'}
+function fpBadge(rate){if(rate===0)return'<span class="badge badge-enabled">0%</span>';if(rate<0.05)return'<span class="badge badge-enabled">'+(rate*100).toFixed(1)+'%</span>';if(rate<0.2)return'<span class="badge badge-medium">'+(rate*100).toFixed(1)+'%</span>';return'<span class="badge badge-fp">'+(rate*100).toFixed(1)+'%</span>'}
+function statusBadge(s){const m={pending:'badge-pending',approved:'badge-approved',rejected:'badge-rejected'};return'<span class="badge '+(m[s]||'')+'">'+s+'</span>'}
+function filterSigs(f,btn){_sigFilter=f;document.querySelectorAll('#sig-filter button').forEach(b=>b.classList.remove('active'));btn.classList.add('active');loadSignatures()}
+function filterVios(f,btn){_vioFilter=f;document.querySelectorAll('#vio-filter button').forEach(b=>b.classList.remove('active'));btn.classList.add('active');loadViolations()}
+
+async function loadPolicy(){
+const d=await api('/violation-stats');const p=d.policy||{};
+const modeClass={blocking:'badge-blocking',transparent:'badge-transparent',learning:'badge-learning'};
+document.getElementById('policy-stats').innerHTML=`
+<div class="stat-card"><div class="label">Enforcement Mode</div><div class="value"><span class="badge ${modeClass[p.enforcement_mode]||''}">${p.enforcement_mode}</span></div></div>
+<div class="stat-card"><div class="label">Total Violations</div><div class="value">${d.total_violations}</div><div class="sub">${d.violations_last_hour}/h &middot; ${d.violations_last_24h}/24h</div></div>
+<div class="stat-card"><div class="label">False Positives</div><div class="value">${d.false_positives}</div><div class="sub">${(d.overall_fp_rate*100).toFixed(1)}% FP rate</div></div>
+<div class="stat-card"><div class="label">Active Signatures</div><div class="value">${p.active_signatures||0}</div><div class="sub">${p.staging_signatures||0} staging &middot; ${p.disabled_signatures||0} disabled</div></div>
+<div class="stat-card"><div class="label">Exceptions</div><div class="value">${p.active_exceptions||0}</div><div class="sub">${p.pending_exceptions||0} pending</div></div>
+<div class="stat-card"><div class="label">Trusted IPs</div><div class="value">${p.trusted_ip_count||0}</div></div>`;
+const readiness=p.enforcement_readiness||0;const color=readiness>80?'var(--success)':readiness>50?'var(--warning)':'var(--danger)';
+document.getElementById('readiness').innerHTML=`<div class="readiness-bar"><div class="readiness-fill" style="width:${readiness}%;background:${color}"></div></div><p style="font-size:12px;margin-top:6px">${readiness.toFixed(1)}% ready for blocking mode</p>`;
+document.getElementById('enforcement-mode').innerHTML=`<div class="toggle" style="margin-bottom:8px">
+<button class="${p.enforcement_mode==='blocking'?'active':''}" onclick="setMode('blocking')">Blocking</button>
+<button class="${p.enforcement_mode==='transparent'?'active':''}" onclick="setMode('transparent')">Transparent</button>
+<button class="${p.enforcement_mode==='learning'?'active':''}" onclick="setMode('learning')">Learning</button>
+</div><p style="font-size:10px;color:var(--muted)">Blocking=active enforcement | Transparent=log only | Learning=discover only</p>`;
+const hc=document.getElementById('hourly-chart');const hd=d.hourly_distribution||{};let hhtml='';const maxH=Math.max(...Object.values(hd),1);
+for(const[h,c]of Object.entries(hd)){hhtml+=`<div style="flex:1;display:flex;flex-direction:column;align-items:center"><div class="chart-bar" style="height:${c/maxH*100}%" title="${c}"></div><div class="chart-label">${h}</div></div>`}
+hc.innerHTML=hhtml||'<div class="empty">No data</div>';
+const tr=document.getElementById('top-reasons');let thtml='<table><thead><tr><th>Reason</th><th>Hits</th></tr></thead><tbody>';
+for(const r of d.top_reasons||[]){thtml+=`<tr><td><span class="tag">${r.reason}</span></td><td>${r.hits}</td></tr>`}
+thtml+='</tbody></table>';tr.innerHTML=thtml}
+
+async function setMode(m){await api('/policy/mode','PUT',{headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:m})});loadPolicy()}
+
+async function loadSignatures(){
+const d=await api('/signatures?limit=100&mode='+(_sigFilter==='all'?'':_sigFilter));
+const q=(document.getElementById('sig-search')||{}).value||'';
+let h='';
+for(const s of d){if(q&&!s.signature_id.includes(q)&&!s.name.includes(q))continue;
+h+=`<tr><td><span class="tag">${s.signature_id}</span> ${s.name}</td><td>${s.category||'-'}</td><td>${modeBadge(s.mode)}</td><td>${sevBadge(s.severity)}</td><td>${s.hit_count}</td><td>${fpBadge(s.fp_rate)}</td><td>${(s.confidence*100).toFixed(0)}%</td><td class="actions">
+${s.mode==='staging'?`<button class="btn btn-sm btn-success" onclick="setSigMode('${s.signature_id}','enabled')">Enable</button>`:''}
+${s.mode==='enabled'?`<button class="btn btn-sm" onclick="setSigMode('${s.signature_id}','staging')">Stage</button><button class="btn btn-sm btn-danger" onclick="setSigMode('${s.signature_id}','disabled')">Disable</button>`:''}
+${s.mode==='disabled'?`<button class="btn btn-sm btn-success" onclick="setSigMode('${s.signature_id}','enabled')">Enable</button>`:''}
+</td></tr>`}
+document.querySelector('#sig-table tbody').innerHTML=h||'<tr><td colspan="8" class="empty">No signatures</td></tr>'}
+
+async function setSigMode(id,mode){await api('/signatures/'+id+'/mode','PUT',{headers:{'Content-Type':'application/json'},body:JSON.stringify({mode})});loadSignatures()}
+
+async function loadExceptions(){
+const d=await api('/exceptions');
+let h='';
+for(const e of d){const scope=e.scope_type+': '+e.scope_value+(e.scope_method?' ['+e.scope_method+']':'');
+h+=`<tr><td>${e.name}</td><td><span class="tag">${scope}</span></td><td>${e.signature_filter&&e.signature_filter.length?e.signature_filter.map(s=>'<span class="tag">'+s+'</span>').join(' '):'All'}</td><td>${statusBadge(e.status)}</td><td>${e.hit_count}</td><td>${e.expires_in?fmtDur(e.expires_in):(e.expires_at?'Expired':'Never')}</td><td>${e.source==='policy_builder'?'<span class="badge badge-staging">Auto</span>':'Manual'}</td><td class="actions">
+${e.status==='pending'?`<button class="btn btn-sm btn-success" onclick="approveExc('${e.exception_id}')">Approve</button><button class="btn btn-sm btn-danger" onclick="rejectExc('${e.exception_id}')">Reject</button>`:''}
+<button class="btn btn-sm btn-danger" onclick="deleteExc('${e.exception_id}')">Delete</button></td></tr>`}
+document.querySelector('#exc-table tbody').innerHTML=h||'<tr><td colspan="8" class="empty">No exceptions</td></tr>'}
+
+async function approveExc(id){await api('/exceptions/'+id+'/approve','POST');loadExceptions()}
+async function rejectExc(id){await api('/exceptions/'+id+'/reject','POST');loadExceptions()}
+async function deleteExc(id){if(!confirm('Delete?'))return;await api('/exceptions/'+id,'DELETE');loadExceptions()}
+
+async function loadViolations(){
+const fb=_vioFilter==='all'?'':_vioFilter;
+const d=await api('/violations?limit=50'+(fb?'&feedback='+fb:''));
+let h='';
+for(const v of d){const act=v.feedback==='undecided'?
+`<button class="btn btn-sm btn-danger" onclick="markFP('${v.violation_id}')">FP</button><button class="btn btn-sm btn-success" onclick="markAttack('${v.violation_id}')">Attack</button>`:
+fbBadge(v.feedback);
+h+=`<tr><td>${fmtTime(v.timestamp)}</td><td>${v.client_ip}</td><td>${v.method}</td><td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${v.url}</td><td><span class="tag">${v.reason}</span></td><td>${v.violation_type}</td><td>${sevBadge(v.severity)}</td><td>${act}</td></tr>`}
+document.querySelector('#vio-table tbody').innerHTML=h||'<tr><td colspan="9" class="empty">No violations</td></tr>'}
+
+async function markFP(id){await api('/violations/'+id+'/feedback','POST',{headers:{'Content-Type':'application/json'},body:JSON.stringify({feedback:'false_positive',feedback_by:'dashboard'})});loadViolations()}
+async function markAttack(id){await api('/violations/'+id+'/feedback','POST',{headers:{'Content-Type':'application/json'},body:JSON.stringify({feedback:'confirmed_attack',feedback_by:'dashboard'})});loadViolations()}
+
+async function loadBlocking(){
+const d=await api('/blocking-settings');
+let h='';
+for(const b of d){h+=`<tr><td>${b.violation_type}</td>
+<td><input type="checkbox" ${b.alarm?'checked':''} onchange="setBlocking('${b.violation_type}','alarm',this.checked)"></td>
+<td><input type="checkbox" ${b.block?'checked':''} onchange="setBlocking('${b.violation_type}','block',this.checked)"></td>
+<td><input type="checkbox" ${b.learn?'checked':''} onchange="setBlocking('${b.violation_type}','learn',this.checked)"></td></tr>`}
+document.querySelector('#blocking-table tbody').innerHTML=h}
+
+async function setBlocking(vt,field,val){const d={};d[field]=val;await api('/blocking-settings/'+vt,'PUT',{headers:{'Content-Type':'application/json'},body:JSON.stringify(d)})}
+
+async function loadIPs(){
+const trusted=await api('/trusted-ips');const disallowed=await api('/disallowed-ips');
+let th='';for(const t of trusted){th+=`<tr><td>${t.ip_address}</td><td>${t.description||'-'}</td><td>${t.added_by}</td><td>${t.is_active?'<span class="badge badge-enabled">Active</span>':'<span class="badge badge-disabled">Expired</span>'}</td><td><button class="btn btn-sm btn-danger" onclick="removeTrusted('${t.ip_address}')">Remove</button></td></tr>`}
+document.querySelector('#trusted-table tbody').innerHTML=th||'<tr><td colspan="5" class="empty">No trusted IPs</td></tr>';
+let dh='';for(const d of disallowed){dh+=`<tr><td>${d.ip_address}</td><td>${d.description||'-'}</td><td>${d.added_by}</td><td>${d.is_active?'<span class="badge badge-fp">Blocked</span>':'<span class="badge badge-disabled">Expired</span>'}</td><td><button class="btn btn-sm btn-danger" onclick="removeDisallowed('${d.ip_address}')">Remove</button></td></tr>`}
+document.querySelector('#disallowed-table tbody').innerHTML=dh||'<tr><td colspan="5" class="empty">No disallowed IPs</td></tr>'}
+
+async function removeTrusted(ip){await api('/trusted-ips/'+ip,'DELETE');loadIPs()}
+async function removeDisallowed(ip){await api('/disallowed-ips/'+ip,'DELETE');loadIPs()}
+
+async function loadLearning(){
+const d=await api('/learning-suggestions');
+let h='';
+for(const s of d){h+=`<tr><td>${s.entity_value}</td><td>${s.entity_type}</td><td>${s.hit_count}</td><td>${s.is_stable?'<span class="badge badge-enabled">Yes</span>':'<span class="badge badge-staging">No</span>'}</td><td>${(s.confidence*100).toFixed(0)}%</td><td>${s.suggestion_type}</td><td><button class="btn btn-sm btn-success" onclick="acceptLearning('${s.entity_type}:${s.entity_value}')">Accept</button></td></tr>`}
+document.querySelector('#learning-table tbody').innerHTML=h||'<tr><td colspan="7" class="empty">No learning suggestions yet</td></tr>'}
+
+async function acceptLearning(key){await api('/learning-suggestions/'+encodeURIComponent(key)+'/accept','POST');loadLearning()}
+
+async function loadAutoTune(){
+const d=await api('/auto-tune');const c=d.config;
+document.getElementById('autotune-config').innerHTML=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
+<div class="form-group"><label>Enabled</label><select id="at-enabled"><option value="true" ${c.enabled?'selected':''}>Yes</option><option value="false" ${!c.enabled?'selected':''}>No</option></select></div>
+<div class="form-group"><label>Target FP Rate</label><input type="number" id="at-target" value="${c.target_fp_rate}" step="0.01" min="0" max="0.5"></div>
+<div class="form-group"><label>Min Samples</label><input type="number" id="at-min-samples" value="${c.min_samples}" min="10"></div>
+<div class="form-group"><label>Cooldown (hours)</label><input type="number" id="at-cooldown" value="${c.adjustment_cooldown_hours}" min="1"></div>
+</div><button class="btn btn-primary" style="margin-top:10px" onclick="saveAutoTune()">Save</button>`;
+let th='';for(const[r,t]of Object.entries(d.threshold_overrides||{})){th+=`<tr><td><span class="tag">${r}</span></td><td>${t.toFixed(3)}</td><td><button class="btn btn-sm btn-danger" onclick="removeThreshold('${r}')">Remove</button></td></tr>`}
+document.querySelector('#threshold-table tbody').innerHTML=th||'<tr><td colspan="3" class="empty">No overrides</td></tr>';
+let hh='';for(const a of(d.history||[])){hh+=`<tr><td>${fmtTime(a.timestamp)}</td><td><span class="tag">${a.reason}</span></td><td>${a.old_value.toFixed(3)}</td><td>${a.new_value.toFixed(3)}</td><td style="max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${a.trigger}</td></tr>`}
+document.querySelector('#tuning-history-table tbody').innerHTML=hh||'<tr><td colspan="5" class="empty">No adjustments</td></tr>'}
+
+async function saveAutoTune(){const d={enabled:document.getElementById('at-enabled').value==='true',target_fp_rate:parseFloat(document.getElementById('at-target').value),min_samples:parseInt(document.getElementById('at-min-samples').value),adjustment_cooldown_hours:parseInt(document.getElementById('at-cooldown').value)};await api('/auto-tune/config','PUT',{headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});loadAutoTune()}
+async function removeThreshold(r){await api('/auto-tune/threshold/'+r,'DELETE');loadAutoTune()}
+
+async function exportPolicy(){const d=await api('/policy/export');document.getElementById('policy-json').value=JSON.stringify(d,null,2);loadVersions()}
+async function importPolicy(ev){const f=ev.target.files[0];if(!f)return;const txt=await f.text();const data=JSON.parse(txt);await api('/policy/import','POST',{headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});alert('Policy imported');loadAll()}
+async function loadVersions(){const d=await api('/policy/versions');let h='';for(const v of d){h+=`<tr><td>${v.version}</td><td>${fmtTime(v.timestamp)}</td><td>${v.description}</td></tr>`}document.querySelector('#versions-table tbody').innerHTML=h||'<tr><td colspan="3" class="empty">No versions</td></tr>'}
+
+function showModal(type){const m=document.getElementById('modal-content');
+if(type==='exception'){m.innerHTML=`<h3>New Exception</h3>
+<div class="form-group"><label>Name</label><input id="exc-name" placeholder="e.g. Allow Kairos dates"></div>
+<div class="form-group"><label>Scope Type</label><select id="exc-scope"><option value="url">URL (exact)</option><option value="url_wildcard">URL Wildcard</option><option value="parameter">Parameter</option><option value="header">Header</option><option value="cookie">Cookie</option><option value="ip">IP Address</option><option value="method">HTTP Method</option><option value="global">Global</option></select></div>
+<div class="form-group"><label>Scope Value</label><input id="exc-value" placeholder="e.g. /api/chantiers or 10.0.0.1"><div class="hint">For URL Wildcard use * e.g. /api/QuarentineMP/*</div></div>
+<div class="form-group"><label>HTTP Method Filter (optional)</label><select id="exc-method"><option value="">Any</option><option value="GET">GET</option><option value="POST">POST</option><option value="PUT">PUT</option><option value="DELETE">DELETE</option></select></div>
+<div class="form-group"><label>Signature Filter (comma-separated, empty=all)</label><input id="exc-sigs" placeholder="e.g. regex-rce,regex-sqli"></div>
+<div class="form-group"><label>Expires in (hours, 0=never)</label><input id="exc-expires" type="number" value="0" min="0"></div>
+<div class="form-group"><label>Description</label><textarea id="exc-desc"></textarea></div>
+<div class="form-group"><label><input type="checkbox" id="exc-auto" checked> Auto-approve</label></div>
+<button class="btn btn-primary" onclick="createException()">Create</button> <button class="btn" onclick="closeModal()">Cancel</button>`}
+else if(type==='signature'){m.innerHTML=`<h3>Add Staging Rule</h3>
+<div class="form-group"><label>Signature ID (rule reason)</label><input id="sig-id" placeholder="e.g. regex-cve_2025_v5"></div>
+<div class="form-group"><label>Staging Duration (days)</label><input id="sig-days" type="number" value="7" min="1" max="90"></div>
+<button class="btn btn-primary" onclick="addStagingSig()">Add Staging</button> <button class="btn" onclick="closeModal()">Cancel</button>`}
+else if(type==='trusted_ip'){m.innerHTML=`<h3>Add Trusted IP</h3>
+<div class="form-group"><label>IP Address</label><input id="tip-ip" placeholder="10.0.0.1"></div>
+<div class="form-group"><label>Description</label><input id="tip-desc" placeholder="Internal scanner"></div>
+<button class="btn btn-primary" onclick="addTrustedIP()">Add</button> <button class="btn" onclick="closeModal()">Cancel</button>`}
+else if(type==='disallowed_ip'){m.innerHTML=`<h3>Add Disallowed IP</h3>
+<div class="form-group"><label>IP Address</label><input id="dip-ip" placeholder="192.168.1.100"></div>
+<div class="form-group"><label>Description</label><input id="dip-desc"></div>
+<button class="btn btn-danger" onclick="addDisallowedIP()">Block</button> <button class="btn" onclick="closeModal()">Cancel</button>`}
+document.getElementById('modal-overlay').classList.add('show')}
+function closeModal(){document.getElementById('modal-overlay').classList.remove('show')}
+
+async function createException(){const sigs=document.getElementById('exc-sigs').value.split(',').map(s=>s.trim()).filter(Boolean);
+const d={name:document.getElementById('exc-name').value,scope_type:document.getElementById('exc-scope').value,scope_value:document.getElementById('exc-value').value,scope_method:document.getElementById('exc-method').value,signature_filter:sigs,description:document.getElementById('exc-desc').value,auto_approve:document.getElementById('exc-auto').checked};
+const exp=parseInt(document.getElementById('exc-expires').value);if(exp>0)d.expires_at=Date.now()/1000+exp*3600;
+await api('/exceptions','POST',{headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});closeModal();loadExceptions()}
+
+async function addStagingSig(){const d={signature_id:document.getElementById('sig-id').value,staging_duration_days:parseInt(document.getElementById('sig-days').value)};
+await api('/signatures/staging','POST',{headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});closeModal();loadSignatures()}
+
+async function addTrustedIP(){await api('/trusted-ips','POST',{headers:{'Content-Type':'application/json'},body:JSON.stringify({ip:document.getElementById('tip-ip').value,description:document.getElementById('tip-desc').value})});closeModal();loadIPs()}
+
+ async function addDisallowedIP(){await api('/disallowed-ips','POST',{headers:{'Content-Type':'application/json'},body:JSON.stringify({ip:document.getElementById('dip-ip').value,description:document.getElementById('dip-desc').value})});closeModal();loadIPs()}
+
+async function loadDiscover(){
+try{
+  const stats=await api('/route-registry/stats');
+  const projDiv=document.getElementById('project-routes');
+  if(projDiv){
+    let ph='';for(const[k,v]of Object.entries(stats.by_project||{})){
+      ph+=`<span class="tag">${k}</span> ${v} routes  `;
+    }
+    projDiv.innerHTML=ph||'<span style="color:var(--muted)">No projects discovered yet.</span>';
+  }
+  const fp=await api('/route-registry/fp-exceptions');
+  let h='';for(const e of fp.exceptions||[]){
+    h+=`<tr><td><span class="tag">${e.project}</span></td><td>${e.type}</td><td>${e.route_count}</td><td>${(e.prefixes||[]).length}</td><td>${(e.categories_to_ignore||[]).map(c=>'<span class="tag">'+c+'</span>').join(' ')}</td></tr>`;
+  }
+  document.querySelector('#disc-table tbody').innerHTML=h||'<tr><td colspan="5" class="empty">No FP exceptions yet. Click "Scrape & Apply" to start.</td></tr>';
+}catch(e){}}
+
+async function scrapeRoutes(){
+  document.getElementById('disc-status').innerHTML='⏳ Scraping routes from /home/kali/pfe/...';
+  try{
+    const d=await api('/route-registry/scrape','POST');
+    let msg=`✅ Scraped! ${d.stats?.total_routes||0} routes across ${Object.keys(d.stats?.by_project||{}).length} projects.
+`;
+    msg+=Object.entries(d.stats?.by_project||{}).map(([k,v])=>`  • ${k}: ${v} routes`).join('
+');
+    document.getElementById('disc-status').innerHTML=msg;
+    loadDiscover();
+  }catch(e){document.getElementById('disc-status').innerHTML='❌ Error: '+e.message;}
+}
+
+async function populateFP(){
+  document.getElementById('disc-status').innerHTML='⏳ Creating FP exceptions...';
+  try{
+    const d=await api('/route-registry/populate-fp','POST');
+    let msg=`✅ Created FP exceptions! ${d.stats?.fp_exceptions||0} exceptions for ${d.stats?.total_routes||0} routes.
+`;
+    msg+=Object.entries(d.stats?.by_project||{}).map(([k,v])=>`  • ${k}: ${v} routes`).join('
+');
+    document.getElementById('disc-status').innerHTML=msg;
+    loadDiscover();
+  }catch(e){document.getElementById('disc-status').innerHTML='❌ Error: '+e.message;}
+}
+
+async function scrapeAndApply(){
+  document.getElementById('disc-status').innerHTML='⏳ Running full pipeline: Scrape → Reload → Populate FP...';
+  try{
+    const d=await api('/route-registry/scrape-and-apply','POST');
+    if(!d.ok){document.getElementById('disc-status').innerHTML='❌ Failed: '+JSON.stringify(d);return;}
+    let msg=`✅ One-Click Auto-Discovery Complete!
+
+`;
+    d.steps.forEach(s=>{msg+=s.ok?`  ✅ ${s.step}
+`:`  ❌ ${s.step}: ${s.error}
+`;});
+    msg+=`
+📊 Stats:
+`;
+    msg+=`  Routes: ${d.stats?.total_routes||0}
+`;
+    msg+=`  Projects: ${Object.keys(d.stats?.by_project||{}).length}
+`;
+    msg+=`  FP Exceptions: ${d.stats?.fp_exceptions||0}
+`;
+    msg+=Object.entries(d.stats?.by_project||{}).map(([k,v])=>`  • ${k}: ${v} routes`).join('
+');
+    document.getElementById('disc-status').innerHTML=msg;
+    loadDiscover();
+  }catch(e){document.getElementById('disc-status').innerHTML='❌ Error: '+e.message;}
+}loadDiscover()}
+
+ function loadTab(t){const loaders={policy:loadPolicy,signatures:loadSignatures,exceptions:loadExceptions,violations:loadViolations,blocking:loadBlocking,ips:loadIPs,learning:loadLearning,autotune:loadAutoTune,discover:loadDiscover,export:loadVersions};if(loaders[t])loaders[t]()}
+ function loadAll(){['policy','signatures','exceptions','violations','blocking','ips','learning','autotune','discover','export'].forEach(t=>loadTab(t))}
+document.addEventListener('DOMContentLoaded',()=>{loadPolicy();setInterval(()=>{const a=document.querySelector('.tab-content.active');if(a)loadTab(a.id.replace('tab-',''))},30000)});
+</script>
+</body>
+</html>"""
+
+
+# ============================================================================
+# REST API ENDPOINTS
+# ============================================================================
+
+
+@router.get("/", response_class=HTMLResponse)
+async def dashboard_page():
+    return DASHBOARD_HTML
+
+
+# --- Policy ---
+
+
+@router.get("/api/policy")
+async def api_get_policy():
+    return fp_manager.get_manager().get_policy_summary()
+
+
+@router.put("/api/policy/mode")
+async def api_set_policy_mode(request: Request):
+    data = await request.json()
+    mode = data.get("mode", "blocking")
+    return fp_manager.get_manager().set_enforcement_mode(mode)
+
+
+@router.get("/api/violation-stats")
+async def api_violation_stats():
+    return fp_manager.get_manager().get_violation_stats()
+
+
+# --- Signatures ---
+
+
+@router.get("/api/signatures")
+async def api_list_signatures(
+    mode: Optional[str] = None, category: Optional[str] = None, limit: int = 100
+):
+    return fp_manager.get_manager().list_signatures(
+        mode=mode, category=category, limit=limit
+    )
+
+
+@router.post("/api/signatures/staging")
+async def api_add_staging_signature(request: Request):
+    data = await request.json()
+    sig = fp_manager.get_manager().register_signature(
+        signature_id=data.get("signature_id", ""),
+        name=data.get("signature_id", ""),
+        mode=fp_manager.SIGNATURE_STAGING,
+        staging_duration_days=data.get("staging_duration_days", 7),
+    )
+    return {"ok": True, "signature_id": sig.signature_id}
+
+
+@router.put("/api/signatures/{signature_id}/mode")
+async def api_set_signature_mode(signature_id: str, request: Request):
+    data = await request.json()
+    sig = fp_manager.get_manager().set_signature_mode(
+        signature_id, data.get("mode", "enabled")
+    )
+    if not sig:
+        return JSONResponse(status_code=404, content={"error": "not found"})
+    return {"ok": True, "mode": sig.mode}
+
+
+# --- Exceptions ---
+
+
+@router.get("/api/exceptions")
+async def api_list_exceptions(
+    status: Optional[str] = None, scope_type: Optional[str] = None
+):
+    return fp_manager.get_manager().list_exceptions(
+        status=status, scope_type=scope_type
+    )
+
+
+@router.post("/api/exceptions")
+async def api_create_exception(request: Request):
+    data = await request.json()
+    exc = fp_manager.get_manager().create_exception(
+        name=data.get("name", ""),
+        scope_type=data.get("scope_type", "url"),
+        scope_value=data.get("scope_value", ""),
+        scope_method=data.get("scope_method", ""),
+        signature_filter=data.get("signature_filter", []),
+        violation_type_filter=data.get("violation_type_filter", []),
+        description=data.get("description", ""),
+        expires_at=data.get("expires_at"),
+        auto_approve=data.get("auto_approve", False),
+        source=data.get("source", "manual"),
+    )
+    return {"ok": True, "id": exc.exception_id}
+
+
+@router.post("/api/exceptions/{exc_id}/approve")
+async def api_approve_exception(exc_id: str):
+    exc = fp_manager.get_manager().approve_exception(exc_id)
+    if not exc:
+        return JSONResponse(status_code=404, content={"error": "not found"})
+    return {"ok": True}
+
+
+@router.post("/api/exceptions/{exc_id}/reject")
+async def api_reject_exception(exc_id: str):
+    exc = fp_manager.get_manager().reject_exception(exc_id)
+    if not exc:
+        return JSONResponse(status_code=404, content={"error": "not found"})
+    return {"ok": True}
+
+
+@router.delete("/api/exceptions/{exc_id}")
+async def api_delete_exception(exc_id: str):
+    ok = fp_manager.get_manager().delete_exception(exc_id)
+    if not ok:
+        return JSONResponse(status_code=404, content={"error": "not found"})
+    return {"ok": True}
+
+
+# --- Violations ---
+
+
+@router.get("/api/violations")
+async def api_list_violations(
+    limit: int = Query(100, ge=1, le=500),
+    reason: Optional[str] = None,
+    violation_type: Optional[str] = None,
+    feedback: Optional[str] = None,
+):
+    return fp_manager.get_manager().list_violations(
+        limit=limit,
+        reason=reason,
+        violation_type=violation_type,
+        feedback=feedback,
+    )
+
+
+@router.post("/api/violations/{vio_id}/feedback")
+async def api_violation_feedback(vio_id: str, request: Request):
+    data = await request.json()
+    v = fp_manager.get_manager().submit_feedback(
+        violation_id=vio_id,
+        feedback=data.get("feedback", "undecided"),
+        feedback_by=data.get("feedback_by", "dashboard"),
+        notes=data.get("notes", ""),
+    )
+    if not v:
+        return JSONResponse(status_code=404, content={"error": "not found"})
+    return {"ok": True}
+
+
+@router.post("/api/feedback")
+async def api_submit_feedback_by_reason(request: Request):
+    data = await request.json()
+    result = fp_manager.get_manager().submit_feedback_by_reason(
+        reason=data.get("reason", ""),
+        client_ip=data.get("client_ip", ""),
+        method=data.get("method", ""),
+        path=data.get("path", ""),
+        feedback=data.get("feedback_type", "false_positive"),
+        feedback_by=data.get("feedback_by", "dashboard"),
+        notes=data.get("notes", ""),
+    )
+    return {"ok": True, "result": result}
+
+
+# --- Blocking Settings ---
+
+
+@router.get("/api/blocking-settings")
+async def api_get_blocking_settings():
+    return fp_manager.get_manager().get_blocking_settings()
+
+
+@router.put("/api/blocking-settings/{violation_type}")
+async def api_set_blocking_setting(violation_type: str, request: Request):
+    data = await request.json()
+    return fp_manager.get_manager().set_blocking_setting(
+        violation_type=violation_type,
+        alarm=data.get("alarm", True),
+        block=data.get("block", True),
+        learn=data.get("learn", False),
+    )
+
+
+# --- Trusted / Disallowed IPs ---
+
+
+@router.get("/api/trusted-ips")
+async def api_list_trusted_ips():
+    return fp_manager.get_manager().list_trusted_ips()
+
+
+@router.post("/api/trusted-ips")
+async def api_add_trusted_ip(request: Request):
+    data = await request.json()
+    tip = fp_manager.get_manager().add_trusted_ip(
+        ip=data.get("ip", ""),
+        description=data.get("description", ""),
+    )
+    return {"ok": True, "ip": tip.ip_address}
+
+
+@router.delete("/api/trusted-ips/{ip:path}")
+async def api_remove_trusted_ip(ip: str):
+    ok = fp_manager.get_manager().remove_trusted_ip(ip)
+    if not ok:
+        return JSONResponse(status_code=404, content={"error": "not found"})
+    return {"ok": True}
+
+
+@router.get("/api/disallowed-ips")
+async def api_list_disallowed_ips():
+    return fp_manager.get_manager().list_disallowed_ips()
+
+
+@router.post("/api/disallowed-ips")
+async def api_add_disallowed_ip(request: Request):
+    data = await request.json()
+    dip = fp_manager.get_manager().add_disallowed_ip(
+        ip=data.get("ip", ""),
+        description=data.get("description", ""),
+    )
+    return {"ok": True, "ip": dip.ip_address}
+
+
+@router.delete("/api/disallowed-ips/{ip:path}")
+async def api_remove_disallowed_ip(ip: str):
+    with fp_manager.get_manager()._lock:
+        if ip in fp_manager.get_manager().policy.disallowed_ips:
+            del fp_manager.get_manager().policy.disallowed_ips[ip]
+            fp_manager.get_manager()._schedule_save()
+            return {"ok": True}
+    return JSONResponse(status_code=404, content={"error": "not found"})
+
+
+# --- Learning ---
+
+
+@router.get("/api/learning-suggestions")
+async def api_learning_suggestions():
+    return fp_manager.get_manager().get_learning_suggestions()
+
+
+@router.post("/api/learning-suggestions/{entity_key:path}/accept")
+async def api_accept_suggestion(entity_key: str):
+    result = fp_manager.get_manager().accept_learning_suggestion(entity_key)
+    if not result:
+        return JSONResponse(status_code=404, content={"error": "not found"})
+    return result
+
+
+# --- Auto-Tuning ---
+
+
+@router.get("/api/auto-tune")
+async def api_auto_tune_status():
+    return fp_manager.get_manager().get_auto_tuning_status()
+
+
+@router.put("/api/auto-tune/config")
+async def api_update_auto_tune(request: Request):
+    data = await request.json()
+    config = fp_manager.get_manager().update_auto_tuning_config(**data)
+    return {"ok": True, "config": asdict(config)}
+
+
+@router.delete("/api/auto-tune/threshold/{reason:path}")
+async def api_remove_threshold(reason: str):
+    mgr = fp_manager.get_manager()
+    with mgr._lock:
+        if reason in mgr.ml_threshold_overrides:
+            del mgr.ml_threshold_overrides[reason]
+            mgr._schedule_save()
+            return {"ok": True}
+    return JSONResponse(status_code=404, content={"error": "not found"})
+
+
+# --- Policy Import/Export ---
+
+
+@router.get("/api/policy/export")
+async def api_export_policy():
+    return fp_manager.get_manager().export_policy()
+
+
+@router.post("/api/policy/import")
+async def api_import_policy(request: Request):
+    data = await request.json()
+    result = fp_manager.get_manager().import_policy(data, merge=data.get("merge", True))
+    return result
+
+
+@router.get("/api/policy/versions")
+async def api_list_versions():
+    return fp_manager.get_manager().list_versions()
+
+
+# --- Auto-Discovery ---
+
+
+@router.get("/api/auto-discover/stats")
+async def api_auto_discover_stats():
+    return auto_allowlist.get_stats()
+
+
+@router.post("/api/auto-discover/discover")
+async def api_auto_discover(request: Request):
+    data = await request.json()
+    return auto_allowlist.auto_discover(
+        backend_url=data.get("backend_url", ""),
+        host=data.get("host", ""),
+        crawl=data.get("crawl", True),
+        swagger=data.get("swagger", True),
+    )
+
+
+@router.post("/api/auto-discover/allow")
+async def api_auto_allow(request: Request):
+    data = await request.json()
+    return auto_allowlist.auto_allow(
+        host=data.get("host", ""),
+        paths=data.get("paths"),
+    )
+
+
+@router.post("/api/auto-discover/exceptions")
+async def api_auto_exceptions(request: Request):
+    data = await request.json()
+    return auto_allowlist.auto_exceptions(host=data.get("host", ""))
+
+
+@router.post("/api/auto-discover/full-auto")
+async def api_full_auto(request: Request):
+    data = await request.json()
+    return auto_allowlist.full_auto(
+        backend_url=data.get("backend_url", ""),
+        host=data.get("host", ""),
+        create_exceptions=data.get("create_exceptions", True),
+    )
+
+
+@router.get("/api/auto-discover/discovered")
+async def api_get_discovered(host: Optional[str] = None):
+    return auto_allowlist.get_discovered(host=host)
+
+
+@router.get("/api/auto-discover/allowlist")
+async def api_get_allowlist(host: Optional[str] = None):
+    return auto_allowlist.get_allowlist(host=host)
+
+
+@router.delete("/api/auto-discover/allowlist/{host}")
+async def api_clear_host_allowlist(host: str):
+    engine = auto_allowlist.get_engine()
+    with engine._lock:
+        if host in engine.dynamic_allowlist:
+            del engine.dynamic_allowlist[host]
+    engine._sync_to_rules()
+    return {"ok": True}
+
+
+@router.delete("/api/auto-discover/allowlist/{host}/{path:path}")
+async def api_remove_allowlist_entry(host: str, path: str):
+    removed = auto_allowlist.get_engine().remove_from_allowlist(host, path)
+    if not removed:
+        return JSONResponse(status_code=404, content={"error": "not found"})
+    return {"ok": True}
+
+
+@router.post("/api/auto-discover/learn-from-violations")
+async def api_learn_from_violations():
+    return auto_allowlist.get_engine().learn_from_violations()
+
+
+# ================================================================
+# v8.0: Route Registry API — Centralized FP Management
+# ================================================================
+
+@router.post("/api/route-registry/scrape")
+async def api_route_registry_scrape():
+    """
+    Run the route scraper to auto-discover all projects in /home/kali/pfe/
+    and generate route_database.json. No code changes needed.
+    """
+    import subprocess
+    try:
+        scraper_path = os.path.join(
+            os.path.dirname(os.path.dirname(__file__)),
+            "scripts", "scrape_backend_routes.py"
+        )
+        result = subprocess.run(
+            ["python3", scraper_path],
+            capture_output=True, text=True, timeout=60
+        )
+        # Reload the registry after scraping
+        route_registry.get_registry().reload()
+        stats = route_registry.get_registry().get_route_stats()
+        return {
+            "ok": True,
+            "stdout": result.stdout[-500:] if result.stdout else "",
+            "stderr": result.stderr[-500:] if result.stderr else "",
+            "stats": stats,
+        }
+    except subprocess.TimeoutExpired:
+        return JSONResponse(status_code=500, content={"error": "Scrape timed out"})
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"error": str(e)})
+
+
+@router.post("/api/route-registry/populate-fp")
+async def api_route_registry_populate_fp():
+    """
+    Auto-populate FP Manager with exceptions from scraped routes.
+    Creates one exception per project (backend_paths, spa_routes, uploads).
+    """
+    import subprocess
+    try:
+        populator_path = os.path.join(
+            os.path.dirname(os.path.dirname(__file__)),
+            "scripts", "populate_fp_exceptions.py"
+        )
+        result = subprocess.run(
+            ["python3", populator_path, "--force"],
+            capture_output=True, text=True, timeout=60
+        )
+        stats = route_registry.get_registry().get_route_stats()
+        return {
+            "ok": True,
+            "stdout": result.stdout[-500:] if result.stdout else "",
+            "stderr": result.stderr[-500:] if result.stderr else "",
+            "stats": stats,
+        }
+    except subprocess.TimeoutExpired:
+        return JSONResponse(status_code=500, content={"error": "Populate FP timed out"})
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"error": str(e)})
+
+
+@router.post("/api/route-registry/scrape-and-apply")
+async def api_route_registry_scrape_and_apply():
+    """
+    One-click: Scrape routes + Populate FP exceptions + Reload.
+    This is the full auto-discovery pipeline — no code changes needed.
+    """
+    import subprocess
+    output = {"ok": True, "steps": [], "stats": None}
+
+    # Step 1: Scrape
+    try:
+        scraper_path = os.path.join(
+            os.path.dirname(os.path.dirname(__file__)),
+            "scripts", "scrape_backend_routes.py"
+        )
+        result = subprocess.run(
+            ["python3", scraper_path],
+            capture_output=True, text=True, timeout=120
+        )
+        output["steps"].append({"step": "scrape", "ok": True, "output": result.stdout[-300:]})
+    except Exception as e:
+        output["steps"].append({"step": "scrape", "ok": False, "error": str(e)})
+        return JSONResponse(status_code=500, content=output)
+
+    # Step 2: Reload registry
+    try:
+        route_registry.get_registry().reload()
+        output["steps"].append({"step": "reload", "ok": True})
+    except Exception as e:
+        output["steps"].append({"step": "reload", "ok": False, "error": str(e)})
+        return JSONResponse(status_code=500, content=output)
+
+    # Step 3: Populate FP exceptions
+    try:
+        populator_path = os.path.join(
+            os.path.dirname(os.path.dirname(__file__)),
+            "scripts", "populate_fp_exceptions.py"
+        )
+        result = subprocess.run(
+            ["python3", populator_path, "--force"],
+            capture_output=True, text=True, timeout=60
+        )
+        output["steps"].append({"step": "populate_fp", "ok": True, "output": result.stdout[-300:]})
+    except Exception as e:
+        output["steps"].append({"step": "populate_fp", "ok": False, "error": str(e)})
+        return JSONResponse(status_code=500, content=output)
+
+    output["stats"] = route_registry.get_registry().get_route_stats()
+    return output
+
+@router.get("/api/route-registry/stats")
+async def api_route_registry_stats():
+    """Get RouteRegistry statistics."""
+    return route_registry.get_registry().get_route_stats()
+
+
+@router.get("/api/route-registry/routes")
+async def api_route_registry_routes(project: Optional[str] = None, route_type: Optional[str] = None):
+    """Get all scraped routes, optionally filtered by project or type."""
+    registry = route_registry.get_registry()
+    routes = []
+    for r in registry._routes:
+        if project and r.project != project:
+            continue
+        if route_type and r.route_type != route_type:
+            continue
+        routes.append({
+            "path": r.path,
+            "method": r.method,
+            "source": r.source,
+            "project": r.project,
+            "type": r.route_type,
+        })
+    return {"routes": routes, "total": len(routes)}
+
+
+@router.get("/api/route-registry/fp-exceptions")
+async def api_route_registry_fp_exceptions():
+    """Get auto-generated FP exceptions from scraped routes."""
+    registry = route_registry.get_registry()
+    exceptions = []
+    for exc in registry.get_fp_exceptions():
+        exceptions.append({
+            "project": exc.project,
+            "type": exc.exc_type,
+            "prefixes": exc.prefixes,
+            "route_count": exc.route_count,
+            "description": exc.description,
+            "categories_to_ignore": exc.categories_to_ignore,
+        })
+    return {"exceptions": exceptions, "total": len(exceptions)}
+
+
+@router.get("/api/route-registry/known-paths")
+async def api_route_registry_known_paths():
+    """Get all known safe paths from RouteRegistry."""
+    return {
+        "safe_paths": sorted(route_registry.get_safe_paths()),
+        "safe_prefixes": sorted(route_registry.get_safe_prefixes()),
+        "spa_prefixes": sorted(route_registry.get_spa_prefixes()),
+        "upload_endpoints": sorted(route_registry.get_upload_endpoints()),
+        "fe_domains": sorted(route_registry.get_fe_domains()),
+    }
+
+
+@router.post("/api/route-registry/reload")
+async def api_route_registry_reload():
+    """Reload route database from file (after re-scraping)."""
+    route_registry.get_registry().reload()
+    return {"ok": True, "stats": route_registry.get_registry().get_route_stats()}

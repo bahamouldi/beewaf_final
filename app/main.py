@@ -53,6 +53,12 @@ from waf import cluster_manager
 from waf import performance_engine
 from waf import compliance_engine_v5
 
+# === v7.0 FP Management ===
+from waf import fp_manager
+# === v8.0: Centralized Route Registry (replaces fragmented FP filters) ===
+from waf import route_registry
+from app.fp_dashboard import router as fp_dashboard_router
+
 # === REVERSE PROXY CONFIG ===
 # When BACKEND_URL is set, BeeWAF acts as a reverse proxy WAF
 # All clean requests are forwarded to the backend app
@@ -164,6 +170,7 @@ MODEL_LOADED = Gauge(
 app = FastAPI(
     docs_url=None, redoc_url=None, openapi_url=None, title="BeeWAF", version="7.2"
 )
+app.include_router(fp_dashboard_router)
 
 # Rate limiter: reads from env vars BEEWAF_RATE_LIMIT_MAX (default 200) and BEEWAF_RATE_LIMIT_WINDOW (default 60)
 # These env vars are set in k8s/deployment.yaml (currently 500/60)
@@ -220,442 +227,30 @@ def startup_event():
     else:
         log.info("Loaded legacy model from %s", MODEL_PATH)
 
+    # v7.0: Pre-initialize Policy Manager (avoid lazy init on first request)
+    try:
+        fp_manager.get_manager()
+        log.info("Policy Manager pre-initialized at startup")
+    except Exception as e:
+        log.warning("Policy Manager init failed: %s", e)
+
     # Update Prometheus metrics
     RULES_COUNT.set(len(rules.list_rules()))
     MODEL_LOADED.set(1 if os.path.exists(MODEL_PATH) else 0)
 
 
-# ==================== v7.0: FALSE POSITIVE FILTER ====================
-import re as _re_fp
-
+# ==================== v8.0: CENTRALIZED FP FILTER ====================
+# Replaces the old hardcoded _is_regex_false_positive() with RouteRegistry.
+# RouteRegistry loads routes from source code scraping → auto-generates FP exceptions.
 
 def _is_regex_false_positive(reason: str, url: str, body: str) -> bool:
     """
-    Check if a regex-blocked request is a known false positive pattern.
-    Returns True if the request should be ALLOWED despite regex match.
-    Each pattern is carefully validated to avoid opening security holes.
+    Check if a regex-blocked request is a known false positive.
+
+    v8.0: Delegates to RouteRegistry which auto-generates FP exceptions
+    from scraped application routes (IDTS + Kairos backends + frontends).
     """
-    url_lower = url.lower() if url else ""
-    body_lower = body.lower() if body else ""
-
-    # FP1: Timezone values in URL params (Europe/Paris, US/Eastern, America/New_York)
-    if reason in ("regex-xss", "regex-encoding_evasion"):
-        if _re_fp.search(
-            r"(?:timezone|tz|time_zone|iana_tz)=[A-Za-z_]+(?:%2[Ff]|/)[A-Za-z_]+",
-            url,
-            _re_fp.IGNORECASE,
-        ):
-            cleaned = _re_fp.sub(
-                r"(?:timezone|tz|time_zone|iana_tz)=[A-Za-z_]+(?:%2[Ff]|/)[A-Za-z_]+",
-                "",
-                url,
-            )
-            if not any(
-                p in cleaned.lower()
-                for p in ["<script", "onerror", "alert(", "union select", "exec("]
-            ):
-                return True
-
-    # FP2: GraphQL queries in JSON body — { users { id name } } triggers websocket rules
-    if "websocket" in reason:
-        if body:
-            body_stripped = body.strip()
-            if body_stripped.startswith("{") and body_stripped.endswith("}"):
-                try:
-                    parsed = json.loads(body_stripped)
-                    if "query" in parsed and isinstance(parsed.get("query"), str):
-                        gql = parsed["query"].lower()
-                        gql_attacks = [
-                            "<script",
-                            "alert(",
-                            "onerror",
-                            "union select",
-                            "../",
-                            "/etc/",
-                            "exec(",
-                            "drop table",
-                            "; cat",
-                        ]
-                        if not any(kw in gql for kw in gql_attacks):
-                            return True
-                except Exception:
-                    pass
-
-    # FP3: Pipe-separated list values in URL params (metric=cpu|memory|disk)
-    if "cms" in reason and "|" in url_lower and "?" in url:
-        query_part = url.split("?", 1)[1]
-        pipe_values = _re_fp.findall(r"=[a-zA-Z0-9_]+(?:\|[a-zA-Z0-9_]+)+", query_part)
-        if pipe_values:
-            cleaned = query_part
-            for pv in pipe_values:
-                cleaned = cleaned.replace(pv, "")
-            if not any(
-                p in cleaned.lower()
-                for p in ["<", ">", ";", "`", "$(", "script", "alert"]
-            ):
-                return True
-
-    # FP4: Math expressions in search (q=x=(a+b)*c/d) — triggers LDAP rules
-    if "ldap" in reason and "?" in url:
-        query_part = url.split("?", 1)[1]
-        if _re_fp.match(r"^[a-zA-Z_]+=[(\w\s)+\-*/%.^=,]+$", query_part):
-            if not any(
-                kw in query_part.lower()
-                for kw in ["cn=", "uid=", "objectclass", "dc=", "ou=", "sn="]
-            ):
-                return True
-
-    # FP-KAIROS-1: Endpoints avec underscores et majuscules (Adress_All, Transaction_All...)
-    # Ces noms peuvent déclencher les règles regex-rce
-    if reason in ("regex-rce", "regex-injection", "regex-encoding_evasion"):
-        kairos_api = [
-            "/api/Adress_All",
-            "/api/Transaction_All",
-            "/api/basic_Material",
-            "/api/PrimaryMatrial",
-            "/api/PackagingAll",
-            "/api/QuarentineMP",
-            "/api/QuarentinePr",
-            "/api/ProductAll",
-            "/api/Invoice_Details",
-            "/api/factoryall",
-            "/api/Prefactory",
-            "/api/prefactoryall",
-            "/api/BCClientController",
-            "/api/BCFournisseurController",
-        ]
-        if any(p in url for p in kairos_api):
-            if not any(
-                kw in url.lower()
-                for kw in [
-                    "../",
-                    "etc/passwd",
-                    "union select",
-                    "$(",
-                    "`",
-                    ";id",
-                    "/bin/",
-                    "cmd=",
-                ]
-            ):
-                return True
-
-    # FP-KAIROS-2: Emails dans query params (email=user@company.fr)
-    # Le @ peut déclencher regex-xss ou regex-encoding_evasion
-    if reason in ("regex-xss", "regex-encoding_evasion"):
-        if _re_fp.search(
-            r"[?&]email=[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}", url
-        ):
-            return True
-
-    # FP-KAIROS-3: Dates dans les URLs IDTS/Kairos (date=2026-03-14)
-    # Les tirets dans les dates peuvent déclencher regex-sqli
-    if reason in ("regex-sqli", "regex-injection"):
-        if _re_fp.search(r"[?&]date=\d{4}-\d{2}-\d{2}", url):
-            if not any(
-                kw in url.lower() for kw in ["'", "union", "select", "drop", "--"]
-            ):
-                return True
-
-    # FP-KAIROS-4: Upload d'analyses de laboratoire (CSV chimiques)
-    # Les noms peuvent contenir des patterns qui ressemblent à des injections
-    if reason == "regex-rce":
-        upload_paths = [
-            "/api/QuarentineMP/uploadanalyse",
-            "/api/QuarentinePr/uploadanalyse",
-            "/api/rejection/uploadanalyMP",
-            "/api/rejection/uploadanalyseproduit",
-            "/api/lot/add",
-        ]
-        if any(p in url for p in upload_paths):
-            return True
-
-    # FP-KAIROS-5: UUIDs et IDs numériques complexes dans les URLs
-    # /api/resource/550e8400-e29b-41d4-a716-446655440000 → regex-path-traversal
-    if reason == "regex-path-traversal":
-        if _re_fp.search(r"/api/[a-zA-Z_]+/[a-f0-9\-]{32,}$", url):
-            return True
-
-    # ── FP-REFERER : header Referer contient les routes Angular légitimes ──
-    # Le navigateur envoie Referer automatiquement lors de la navigation/déconnexion.
-    # Les routes Angular de Kairos et IDTS déclenchent des faux positifs.
-
-    # FP-REFERER-1: Kairos Front — /Gestionnaire_Production/xxx
-    # "Gestionnaire_Production/clients" matche le pattern "re_" (Stripe token prefix)
-    # C'est un faux positif car "re_P" dans "Gestionnai_re_Production" n'est pas un token.
-    if reason == "regex-sensitive_data":
-        kairos_fp_paths = [
-            "Gestionnaire_Production/",
-            "/Gestionnaire_Production",
-            "gestionnaire_production/",
-        ]
-        if any(p.lower() in (url or "").lower() for p in kairos_fp_paths):
-            return True
-
-    # FP-REFERER-2: Kairos Front — /admin/dashboard
-    # La règle CVE-2025 bloque /admin/dashboard mais c'est une route Angular légitime.
-    if reason == "regex-cve_2025_v5":
-        known_admin_frontends = [
-            "front.kairos.dpc.com.tn",
-            "dev.idts.dpc.com.tn",
-            "dev.kairos.dpc.com.tn",
-        ]
-        if any(h in (url or "") for h in known_admin_frontends):
-            if _re_fp.search(
-                r"/admin/(?:dashboard|users|settings|profile|home)", url or "", _re_fp.I
-            ):
-                return True
-
-    # FP-REFERER-3: IDTS Front — /dashboard/rh/xxx, /dashboard/conducteur/xxx
-    # La règle regex-idor_access bloque ces URLs de navigation Angular normales.
-    if reason == "regex-idor_access":
-        idts_dashboard_paths = [
-            "dashboard/rh/",
-            "dashboard/conducteur/",
-            "dashboard/pointage",
-            "dashboard/monPointage",
-            "dashboard/affectOuvrier",
-        ]
-        if any(p in (url or "") for p in idts_dashboard_paths):
-            return True
-
-    # FP-DVWA-1: URLs .php DVWA declenchent regex-file_upload_mega
-    if reason == "regex-file_upload_mega":
-        dvwa_php_paths = [
-            "/login.php",
-            "/index.php",
-            "/setup.php",
-            "/logout.php",
-            "/security.php",
-            "/about.php",
-            "/instructions.php",
-            "/vulnerabilities/sqli/",
-            "/vulnerabilities/sqli_blind/",
-            "/vulnerabilities/xss_r/",
-            "/vulnerabilities/xss_s/",
-            "/vulnerabilities/xss_d/",
-            "/vulnerabilities/exec/",
-            "/vulnerabilities/fi/",
-            "/vulnerabilities/upload/",
-            "/vulnerabilities/brute/",
-            "/vulnerabilities/csrf/",
-            "/vulnerabilities/idor/",
-            "/vulnerabilities/weak_id/",
-            "/vulnerabilities/captcha/",
-            "/vulnerabilities/javascript/",
-            "/vulnerabilities/authbypass/",
-            "/vulnerabilities/open_redirect/",
-            "/vulnerabilities/csp/",
-        ]
-        url_path = (url or "").split("?")[0]
-        if any(url_path == p or url_path.startswith(p) for p in dvwa_php_paths):
-            php_shell_kw = [
-                "<?php",
-                "<? ",
-                "eval(",
-                "system(",
-                "shell_exec(",
-                "passthru(",
-                "base64_decode(",
-                "move_uploaded_file(",
-            ]
-            if not any(kw in (body_lower or "") for kw in php_shell_kw):
-                return True
-
-    # FP-DVWA-2: Cookie PHPSESSID declenche regex-session_auth_mega
-    # Le check s'applique si PHPSESSID est dans url/body OU si le path est une page DVWA connue
-    # (le cookie est dans les headers, pas dans l'URL - donc on verifie le path directement)
-    if reason == "regex-session_auth_mega":
-        haystack = (url or "") + " " + (body_lower or "")
-        _dvwa_all_paths = [
-            "/",
-            "/login.php",
-            "/setup.php",
-            "/security.php",
-            "/index.php",
-            "/logout.php",
-            "/about.php",
-            "/instructions.php",
-            "/phpinfo.php",
-            "/vulnerabilities/",
-            "/hackable/",
-            "/dvwa/",
-        ]
-        url_path_only = (url or "").split("?")[0]
-        _is_dvwa_path = any(
-            url_path_only == p or url_path_only.startswith(p) for p in _dvwa_all_paths
-        )
-        _has_phpsessid = bool(
-            _re_fp.search(r"PHPSESSID=[a-zA-Z0-9]{16,}", haystack, _re_fp.IGNORECASE)
-        )
-        if _is_dvwa_path or _has_phpsessid:
-            jwt_attacks = ['"alg":"none"', "eyJ", '"kid":', '"jku":', "client_secret="]
-            if not any(kw.lower() in haystack.lower() for kw in jwt_attacks):
-                return True
-
-    # FP-DVWA-3: Chemins DVWA declenchent regex-RCE / cms_other_mega / CMS_EXT_V5
-    if reason in ("regex-RCE", "regex-rce", "regex-cms_other_mega", "regex-CMS_EXT_V5"):
-        dvwa_known = [
-            "/vulnerabilities/exec",
-            "/vulnerabilities/upload",
-            "/hackable/uploads",
-            "/dvwa/",
-        ]
-        if any(p in (url or "") for p in dvwa_known):
-            rce_kw = [
-                ";id",
-                "| id",
-                "`id`",
-                "$(id)",
-                "/bin/sh",
-                "/bin/bash",
-                "nc -e",
-                "python -c",
-                "wget http",
-                "curl http",
-            ]
-            if not any(kw in (body_lower or "") for kw in rce_kw):
-                return True
-
-    # FP-DVWA-4: /phpinfo.php declenche regex-INFO_DISCLOSURE
-    if reason == "regex-INFO_DISCLOSURE":
-        if (url or "").split("?")[0] == "/phpinfo.php":
-            return True
-
-    # FP-DVWA-5: /hackable/ et /dvwa/ declenchent file_upload_mega
-    if reason in ("regex-file_upload_mega", "regex-path-traversal", "regex-rce"):
-        dvwa_structural = ["/hackable/", "/dvwa/", "/vulnerabilities/"]
-        if any(p in (url or "") for p in dvwa_structural):
-            real_shell = [
-                "<?php",
-                "system(",
-                "exec(",
-                "shell_exec(",
-                "passthru(",
-                ";id",
-                "`id`",
-            ]
-            if not any(kw in (body_lower or "") for kw in real_shell):
-                return True
-
-    # FP-DVWA-6: Pages .php DVWA declenchent cms_other_mega / CMS_EXT_V5
-    if reason in ("regex-cms_other_mega", "regex-CMS_EXT_V5", "regex-cms_php"):
-        url_path = (url or "").split("?")[0]
-        if url_path.endswith(".php"):
-            cms_attacks = [
-                "eval(",
-                "assert(",
-                "preg_replace",
-                "call_user_func",
-                "base64_decode(",
-            ]
-            if not any(kw in (body_lower or "") for kw in cms_attacks):
-                return True
-
-    # FP-DVWA-7: user_token DVWA declenche regex-session_auth_mega
-    if reason == "regex-session_auth_mega":
-        dvwa_form_fields = [
-            "user_token=",
-            "change=change",
-            "submit=submit",
-            "login=login",
-        ]
-        if any(f in (body_lower or "") for f in dvwa_form_fields):
-            jwt_attacks = ["alg:none", "kid:", "jku:", "client_secret="]
-            if not any(kw.lower() in (body_lower or "") for kw in jwt_attacks):
-                return True
-
-    # FP-DVWA-8: security=low/medium/high dans cookie ou URL (valeur normale DVWA)
-    if reason in (
-        "regex-sqli",
-        "regex-injection",
-        "regex-rce",
-        "regex-session_auth_mega",
-    ):
-        security_vals = [
-            "security=low",
-            "security=medium",
-            "security=high",
-            "security=impossible",
-        ]
-        combined = (url or "") + " " + (body_lower or "")
-        if any(v in combined.lower() for v in security_vals):
-            if not any(kw in (body_lower or "") for kw in ["union select", ";id"]):
-                return True
-
-    # FP-DVWA-9: Login DVWA username+password POST sans vrai SQLi
-    if reason in ("regex-sqli", "regex-brute_force_mega", "regex-session_auth_mega"):
-        if "/login.php" in (url or "") or "/vulnerabilities/brute/" in (url or ""):
-            if "username=" in (body_lower or "") and "password=" in (body_lower or ""):
-                real_sqli = ["union select", "1=1--", "or 1=1"]
-                if not any(kw in (body_lower or "") for kw in real_sqli):
-                    return True
-
-    # FP-DVWA-10: POST /setup.php avec create_db=user_token (INFRASTRUCTURE_V5 FP)
-    # DVWA setup page legere avec token CSRF
-    if reason in (
-        "regex-INFRASTRUCTURE_V5",
-        "regex-infrastructure",
-        "regex-db_admin_mega",
-    ):
-        if "/setup.php" in (url or ""):
-            # Verifier que c'est le formulaire de setup DVWA legitime
-            setup_fields = ["create_db=", "user_token="]
-            if any(f in (body_lower or "") for f in setup_fields):
-                # Pas de vraie attaque d'infrastructure
-                infra_attacks = [
-                    "wget",
-                    "curl",
-                    "/etc/",
-                    "chmod",
-                    "chown",
-                    "rm -rf",
-                    "mkfifo",
-                ]
-                if not any(kw in (body_lower or "") for kw in infra_attacks):
-                    return True
-
-    # FP-DVWA-11: /vulnerabilities/ directory listing (pas d'attaque reelle)
-    if reason in (
-        "regex-directory_listing",
-        "regex-info_disclosure",
-        "regex-path-traversal",
-    ):
-        if "/vulnerabilities/" in (url or "") or "/hackable/" in (url or ""):
-            # DVWA a des directory listings legitimes
-            traversal_attacks = ["../", "..\\", "%2e%2e", "/etc/passwd", "/proc/"]
-            if not any(kw in (url or "").lower() for kw in traversal_attacks):
-                return True
-
-    # FP-DVWA-12: POST /setup.php avec user_token (AUTH_SESSION_V5 FP)
-    # Le token CSRF de DVWA declenche des regles d'authentification
-    if reason in (
-        "regex-AUTH_SESSION_V5",
-        "regex-auth_session",
-        "regex-session_auth_mega",
-    ):
-        if "/setup.php" in (url or "") or "/login.php" in (url or ""):
-            # Verifier que c'est le formulaire DVWA legitime
-            dvwa_form_fields = [
-                "create_db=",
-                "user_token=",
-                "username=",
-                "password=",
-                "login=",
-            ]
-            if any(f in (body_lower or "") for f in dvwa_form_fields):
-                # Pas de vraie attaque de session
-                session_attacks = [
-                    "jwt:",
-                    "alg:none",
-                    "kid:",
-                    "session_fixation",
-                    "cookie_hijack",
-                ]
-                if not any(kw in (body_lower or "") for kw in session_attacks):
-                    return True
-
-    return False
+    return route_registry.is_fp_exception_match(reason, url, body)
 
 
 # ==================== END FALSE POSITIVE FILTER ====================
@@ -911,17 +506,11 @@ async def waf_middleware(request: Request, call_next):
         "/Jenkinsfile",
         "/Makefile",
     ]
-    # ✅ DVWA EXEMPTION: /phpinfo.php est une fonctionnalité légitime de DVWA
-    # En mode reverse proxy vers DVWA, on autorise ces chemins sensibles
-    _DVWA_SENSITIVE_EXEMPT = [
-        "/phpinfo.php",
-        "/info.php",
-        "/test.php",
-        "/server-status",
-        "/server-info",
-    ]
-    _is_dvwa_mode = True  # BeeWAF est configuré en mode reverse proxy vers DVWA
-
+    _SENSITIVE_PATH_EXCEPTIONS = set(
+        p.strip()
+        for p in os.environ.get("BEEWAF_SENSITIVE_PATH_EXCEPTIONS", "").split(",")
+        if p.strip()
+    )
     path_lower = path.lower()
     for sensitive in SENSITIVE_PATHS:
         if (
@@ -929,9 +518,26 @@ async def waf_middleware(request: Request, call_next):
             or path_lower.startswith(sensitive + "/")
             or path_lower.startswith(sensitive + ".")
         ):
-            # Skip blocking if in DVWA exemption list
-            if _is_dvwa_mode and sensitive in _DVWA_SENSITIVE_EXEMPT:
-                continue
+            if path_lower.rstrip("/") in _SENSITIVE_PATH_EXCEPTIONS or any(
+                path_lower.startswith(exc.rstrip("/") + "/")
+                for exc in _SENSITIVE_PATH_EXCEPTIONS
+            ):
+                break
+            _sensitive_exc = fp_manager.check_exception(
+                "sensitive-path", path, client, "", dict(request.headers), method
+            )
+            if _sensitive_exc:
+                log.info(
+                    "FP exception on sensitive path — allowing",
+                    extra={
+                        "event": "fp-exception-sensitive",
+                        "client_ip": client,
+                        "path": path,
+                        "sensitive": sensitive,
+                        "exception_id": _sensitive_exc.exception_id,
+                    },
+                )
+                break
             log.warning(
                 "Request blocked - sensitive path access",
                 extra={
@@ -1105,6 +711,24 @@ async def waf_middleware(request: Request, call_next):
     if path == "/health" and not query_string:
         ACTIVE_REQUESTS.dec()
         return await call_next(request)
+
+    # v7.0: FP Dashboard — skip WAF scanning on admin dashboard paths
+    if path.startswith("/fp-dashboard"):
+        ACTIVE_REQUESTS.dec()
+        return await call_next(request)
+
+    # v7.0: F5 ASM Trusted IPs — bypass all WAF checks
+    if fp_manager.is_trusted_ip(client):
+        ACTIVE_REQUESTS.dec()
+        return await call_next(request)
+
+    # v7.0: F5 ASM Disallowed IPs — block immediately
+    if fp_manager.is_disallowed_ip(client):
+        ACTIVE_REQUESTS.dec()
+        return JSONResponse(
+            status_code=403,
+            content={"blocked": True, "reason": "ip-disallowed"},
+        )
 
     # /metrics restricted to internal IPs only (K8s probes, Prometheus scraper)
     if path == "/metrics" and not query_string:
@@ -1919,17 +1543,9 @@ async def waf_middleware(request: Request, call_next):
             if blocked and header_name == "referer":
                 import re as _re_ref
 
-                _known_fe_domains = (
-                    "front.kairos.dpc.com.tn",
-                    "dev.idts.dpc.com.tn",
-                    "dev.kairos.dpc.com.tn",
-                    "idts.back.dpc.com.tn",
-                    "argocd.dpc.com.tn",
-                    "kibana.dpc.com.tn",
-                    "localhost",
-                    # ✅ FP-DVWA: DVWA tourne sur localhost avec ports explicites
-                    "127.0.0.1",
-                )
+                # v8.0: Use RouteRegistry for known FE domains (auto-populated from source scraping)
+                _known_fe_domains = route_registry.get_fe_domains()
+
                 # Extract host safely ignoring port and scheme
                 clean_ref = _re_ref.sub(r"^https?://", "", check_value)
                 referer_host = clean_ref.split("/")[0].split(":")[0]
@@ -1958,9 +1574,6 @@ async def waf_middleware(request: Request, call_next):
                 "high-severity-xss",
                 "exploit-campaign",
                 "regex-encoding_evasion",
-                # NOTE: regex-session_auth_mega exclu intentionnellement
-                # PHPSESSID est un cookie de session PHP legitime (FP-DVWA-2)
-                # La regle matche token=<16chars> ce qui couvre tout cookie de session normal
             }
             if (
                 blocked
@@ -1968,7 +1581,6 @@ async def waf_middleware(request: Request, call_next):
                 and reason not in _COOKIE_BLOCK_CATEGORIES
             ):
                 blocked = False
-            # FP-DVWA: session_auth_mega sur cookie = PHPSESSID legitime PHP
             if (
                 blocked
                 and header_name == "cookie"
@@ -2096,57 +1708,121 @@ async def waf_middleware(request: Request, call_next):
     # ========== END HEADER VALIDATION ==========
 
     # ========== v4.0: EVASION DETECTION (18-layer deobfuscation) ==========
+    # Skip evasion check entirely for paths in the allowlist (they're already trusted)
+    _headers_for_rules = dict(request.headers)
+    _host_for_allow = (
+        (_headers_for_rules.get("host") or _headers_for_rules.get("Host") or "")
+        .split(":")[0]
+        .lower()
+        .strip()
+    )
+    _path_for_allow = path.split("?")[0]
+    _is_path_allowed = False
+    # Check with AND without trailing slash (ALLOW_PATHS has trailing slashes)
+    for _ap in rules.ALLOW_PATHS:
+        _ap_base = _ap.rstrip("/")
+        # Match: exact, without trailing slash, starts with (for subpaths)
+        if (
+            _path_for_allow == _ap
+            or _path_for_allow == _ap_base
+            or _path_for_allow.startswith(_ap_base + "/")
+        ):
+            _is_path_allowed = True
+            break
+    if (
+        not _is_path_allowed
+        and _host_for_allow
+        and _host_for_allow in rules._DYNAMIC_ALLOWLIST
+    ):
+        for _dp in rules._DYNAMIC_ALLOWLIST[_host_for_allow]:
+            _dc = _dp.rstrip("*").rstrip("/")
+            if _dp.endswith("*"):
+                if _path_for_allow.startswith(_dc):
+                    _is_path_allowed = True
+                    break
+            else:
+                if _path_for_allow == _dc or _path_for_allow.startswith(_dc + "/"):
+                    _is_path_allowed = True
+                    break
+
     evasion_blocked = False
-    try:
-        # Get all deobfuscated representations of the payload
-        all_representations = evasion_detector.get_all_representations(
-            full_path + " " + body_text
-        )
-        evasion_info = evasion_detector.detect_evasion(full_path + " " + body_text)
-        if evasion_info and evasion_info.get("evasion_detected"):
-            # Check each deobfuscated representation against regex rules
-            for rep in all_representations:
-                blocked, reason = rules.check_regex_rules(rep, "", {})
-                if blocked:
-                    log.warning(
-                        "Request blocked - evasion detected",
-                        extra={
-                            "event": "blocked",
-                            "client_ip": client,
-                            "method": method,
-                            "path": path,
-                            "reason": f"evasion-{reason}",
-                            "evasion_techniques": evasion_info.get("techniques", [])[
-                                :5
-                            ],
-                            "status_code": 403,
-                        },
+    if not _is_path_allowed:
+        try:
+            all_representations = evasion_detector.get_all_representations(
+                full_path + " " + body_text
+            )
+            evasion_info = evasion_detector.detect_evasion(full_path + " " + body_text)
+            if evasion_info and evasion_info.get("evasion_detected"):
+                for rep in all_representations:
+                    blocked, reason = rules.check_regex_rules(
+                        rep, "", _headers_for_rules
                     )
-                    BLOCKED_TOTAL.labels(reason="evasion-detected").inc()
-                    ACTIVE_REQUESTS.dec()
-                    ip_blocklist.record_attack(client)
-                    correlation_engine.record_event(
-                        client, f"evasion-{reason}", path=path, severity="critical"
-                    )
-                    compliance_engine.record_detection(
-                        reason, client_ip=client, path=path, severity="critical"
-                    )
-                    compliance_engine_v5.record_detection(
-                        reason, client_ip=client, path=path, severity="critical"
-                    )
-                    evasion_blocked = True
-                    return JSONResponse(
-                        status_code=403,
-                        content={
-                            "blocked": True,
-                            "reason": f"evasion-{reason}",
-                            "evasion_techniques": evasion_info.get("techniques", [])[
-                                :3
-                            ],
-                        },
-                    )
-    except Exception:
-        log.debug("Evasion detector error", exc_info=True)
+                    if blocked:
+                        evasion_reason = f"evasion-{reason}"
+                        _evasion_exc = fp_manager.check_exception(
+                            evasion_reason,
+                            full_path,
+                            client,
+                            body_text,
+                            dict(request.headers),
+                            method,
+                        )
+                        if _evasion_exc:
+                            blocked = False
+                        elif fp_manager.is_staging(evasion_reason):
+                            fp_manager.record_signature_hit(
+                                evasion_reason, client, path, method
+                            )
+                            blocked = False
+                        elif not fp_manager.should_block(evasion_reason):
+                            blocked = False
+                    if blocked:
+                        try:
+                            fp_manager.record_violation(
+                                f"evasion-{reason}",
+                                client,
+                                method,
+                                path,
+                                body_text[:200] if body_text else "",
+                                severity="critical",
+                                response_action="blocked",
+                                request_headers=dict(request.headers),
+                            )
+                        except Exception:
+                            pass
+                        log.warning(
+                            "Request blocked - evasion detected",
+                            extra={
+                                "event": "blocked",
+                                "client_ip": client,
+                                "method": method,
+                                "path": path,
+                                "reason": f"evasion-{reason}",
+                                "evasion_techniques": evasion_info.get(
+                                    "techniques", []
+                                )[:5],
+                                "status_code": 403,
+                            },
+                        )
+                        BLOCKED_TOTAL.labels(reason="evasion-detected").inc()
+                        ACTIVE_REQUESTS.dec()
+                        ip_blocklist.record_attack(client)
+                        correlation_engine.record_event(
+                            client, f"evasion-{reason}", path=path, severity="critical"
+                        )
+                        evasion_blocked = True
+                        return JSONResponse(
+                            status_code=403,
+                            content={
+                                "blocked": True,
+                                "reason": f"evasion-{reason}",
+                                "evasion_techniques": evasion_info.get(
+                                    "techniques", []
+                                )[:3],
+                            },
+                        )
+        except Exception:
+            log.debug("Evasion detector error", exc_info=True)
 
     blocked, reason = rules.check_regex_rules(
         full_path, body_text, dict(request.headers)
@@ -2164,7 +1840,67 @@ async def waf_middleware(request: Request, call_next):
             },
         )
         blocked = False
+    # v7.0: FP Manager — check user-defined exceptions (F5 ASM PolicyException)
     if blocked:
+        _exc = fp_manager.check_exception(
+            reason, full_path, client, body_text, dict(request.headers), method
+        )
+        if _exc:
+            log.info(
+                "FP exception match: allowing request",
+                extra={
+                    "event": "fp-exception",
+                    "client_ip": client,
+                    "method": method,
+                    "path": path,
+                    "reason": reason,
+                    "exception_id": _exc.exception_id,
+                    "exception_name": _exc.name,
+                },
+            )
+            blocked = False
+    # v7.0: FP Manager — signature staging mode (log only, don't block)
+    if blocked and fp_manager.is_staging(reason):
+        fp_manager.record_signature_hit(reason, client, path, method)
+        log.info(
+            "Staging signature hit (log-only)",
+            extra={
+                "event": "staging-hit",
+                "client_ip": client,
+                "method": method,
+                "path": path,
+                "reason": reason,
+            },
+        )
+        blocked = False
+    # v7.0: FP Manager — check enforcement mode (transparent=alarm only)
+    if blocked and not fp_manager.should_block(reason):
+        log.info(
+            "Policy mode: transparent/learning — alarm only",
+            extra={
+                "event": "alarm-only",
+                "client_ip": client,
+                "method": method,
+                "path": path,
+                "reason": reason,
+            },
+        )
+        blocked = False
+    if blocked:
+        # v7.0: Record violation in Policy Manager (F5 ASM Violation)
+        try:
+            fp_manager.record_violation(
+                reason,
+                client,
+                method,
+                path,
+                body_text[:200] if body_text else "",
+                severity="high",
+                response_action="blocked",
+                request_headers=dict(request.headers),
+            )
+        except Exception:
+            pass
         log.warning(
             "Request blocked",
             extra={
@@ -2227,6 +1963,53 @@ async def waf_middleware(request: Request, call_next):
             attack_score = 1.0 if is_anomaly else 0.0
 
         if is_anomaly:
+            # v7.0: FP Manager — check exceptions and staging for ML blocks
+            _ml_exc = fp_manager.check_exception(
+                attack_reason,
+                full_path,
+                client,
+                body_text,
+                dict(request.headers),
+                method,
+            )
+            if _ml_exc:
+                is_anomaly = False
+                log.info(
+                    "FP exception match on ML block",
+                    extra={
+                        "event": "fp-exception",
+                        "reason": attack_reason,
+                        "exception_id": _ml_exc.exception_id,
+                    },
+                )
+            elif fp_manager.is_staging(attack_reason):
+                fp_manager.record_signature_hit(attack_reason, client, path, method)
+                is_anomaly = False
+                log.info(
+                    "Staging signature hit on ML block",
+                    extra={"event": "staging-hit", "reason": attack_reason},
+                )
+            elif not fp_manager.should_block(attack_reason):
+                is_anomaly = False
+                log.info(
+                    "Policy mode: transparent on ML block",
+                    extra={"event": "alarm-only", "reason": attack_reason},
+                )
+        if is_anomaly:
+            # v7.0: Record ML violation in Policy Manager
+            try:
+                fp_manager.record_violation(
+                    attack_reason,
+                    client,
+                    method,
+                    path,
+                    body_text[:200] if body_text else "",
+                    severity="high",
+                    response_action="blocked",
+                    request_headers=dict(request.headers),
+                )
+            except Exception:
+                pass
             log.warning(
                 "Request blocked",
                 extra={

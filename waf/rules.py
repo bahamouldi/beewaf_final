@@ -993,8 +993,25 @@ _SPA_ROUTE_PREFIXES = (
 
 
 def _is_safe_request(path: str, body: str) -> bool:
-    """Fast pre-filter: return True if the request is obviously safe."""
+    """
+    Fast pre-filter: return True if the request is obviously safe.
+
+    v8.0: First checks RouteRegistry (auto-populated from source scraping).
+    Falls back to legacy safe path checks for backwards compatibility.
+    """
     clean = (path or "").split("?")[0].rstrip("/")
+
+    # v8.0: Check RouteRegistry first (covers all IDTS + Kairos routes)
+    try:
+        from waf import route_registry
+        if route_registry.is_known_route(path):
+            return True
+        if route_registry.is_spa_route(path):
+            return True
+    except Exception:
+        pass  # Fallback to legacy checks below
+
+    # Legacy safe path checks (backwards compatibility)
     if clean in _SAFE_PATH_EXACT:
         return True
     # SPA routes: Angular frontend handles all /dashboard/* paths internally
@@ -1291,18 +1308,55 @@ def check_regex_rules(
         ),
     ]
 
-    # Check high-severity attacks first (always active)
+    # Check high-severity attacks — but respect allowlist first
+    # If path is allowed, only block if the BODY contains attack payloads (not just URL words)
     if body or path:
         check_target = (path or "") + " " + (body or "")
         decoded_target = urllib.parse.unquote(check_target)
         decoded_target_plus = urllib.parse.unquote_plus(check_target)
+
+        # ── Isolation par domaine : sélectionner la bonne liste d'endpoints ──
+        host_header = (
+            (headers.get("host") or headers.get("Host") or "")
+            .split(":")[0]
+            .lower()
+            .strip()
+        )
+        if host_header and host_header in _ALLOW_BY_HOST:
+            effective_allow = _ALLOW_BY_HOST[host_header]
+        else:
+            effective_allow = ALLOW_PATHS
+
+        path_clean = (path or "").split("?")[0].rstrip("/")
+        is_allowed = False
+        for allowed in effective_allow:
+            if path_clean == allowed or path_clean.startswith(allowed + "/"):
+                is_allowed = True
+                break
+        if not is_allowed and host_header and host_header in _DYNAMIC_ALLOWLIST:
+            for dyn_path in _DYNAMIC_ALLOWLIST[host_header]:
+                dyn_clean = dyn_path.rstrip("*").rstrip("/")
+                if dyn_path.endswith("*"):
+                    if path_clean.startswith(dyn_clean):
+                        is_allowed = True
+                        break
+                else:
+                    if path_clean == dyn_clean or path_clean.startswith(
+                        dyn_clean + "/"
+                    ):
+                        is_allowed = True
+                        break
+
         for pat, kind in HIGH_SEVERITY_PATTERNS:
             if (
                 pat.search(check_target)
                 or pat.search(decoded_target)
                 or pat.search(decoded_target_plus)
             ):
-                return True, f"high-severity-{kind}"
+                if is_allowed and not body:
+                    pass
+                else:
+                    return True, f"high-severity-{kind}"
 
     # Check malicious headers (always active, even on allowed paths)
     # Check raw headers directly (not through _headers_to_text which skips some)
@@ -1320,22 +1374,8 @@ def check_regex_rules(
                     )
                     return True, f"header-{kind}"
 
-    # ── Isolation par domaine : sélectionner la bonne liste d'endpoints ──
-    host_header = (
-        (headers.get("host") or headers.get("Host") or "").split(":")[0].lower().strip()
-    )
-    if host_header and host_header in _ALLOW_BY_HOST:
-        effective_allow = _ALLOW_BY_HOST[host_header]
-    else:
-        effective_allow = ALLOW_PATHS  # fallback global
+    # (host_header, effective_allow, path_clean, is_allowed already computed above)
 
-    # Check if path matches the domain-specific allowlist
-    path_clean = (path or "").split("?")[0].rstrip("/")
-    is_allowed = False
-    for allowed in effective_allow:
-        if path_clean == allowed or path_clean.startswith(allowed + "/"):
-            is_allowed = True
-            break
     if is_allowed:
         return False, None
     if _is_safe_request(path, body):
@@ -1364,6 +1404,14 @@ def check_regex_rules(
         ):
             return True, f"regex-{kind}"
     return False, None
+
+
+_DYNAMIC_ALLOWLIST: Dict[str, List[str]] = {}
+
+
+def update_dynamic_allowlist(host: str, paths: List[str]):
+    """Update the dynamic allowlist for a host (called by auto_allowlist engine)."""
+    _DYNAMIC_ALLOWLIST[host] = paths
 
 
 def list_rules() -> List[Tuple[str, str]]:
