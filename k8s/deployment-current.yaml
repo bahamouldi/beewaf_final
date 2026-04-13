@@ -1,0 +1,162 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  annotations:
+    argocd.argoproj.io/tracking-id: beewaf:apps/Deployment:beewaf/beewaf
+    deployment.kubernetes.io/revision: "108"
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{"argocd.argoproj.io/tracking-id":"beewaf:apps/Deployment:beewaf/beewaf"},"labels":{"app":"beewaf","version":"v7.2"},"name":"beewaf","namespace":"beewaf"},"spec":{"replicas":1,"selector":{"matchLabels":{"app":"beewaf"}},"strategy":{"rollingUpdate":{"maxSurge":1,"maxUnavailable":0},"type":"RollingUpdate"},"template":{"metadata":{"annotations":{"co.elastic.logs/enabled":"true","co.elastic.logs/json.add_error_key":"true","co.elastic.logs/json.keys_under_root":"true"},"labels":{"app":"beewaf","version":"v7.2"}},"spec":{"containers":[{"args":["app.main:app","--host","0.0.0.0","--port","8000"],"command":["uvicorn"],"env":[{"name":"BEEWAF_MODEL_PATH","value":"/app/models/model.pkl"},{"name":"BEEWAF_TRAIN_DATA","value":"/app/data/train_demo.csv"},{"name":"ML_MODE","value":"advanced"},{"name":"BEEWAF_PROJECTS_DIR","value":"/opt/beewaf-projects"},{"name":"BACKEND_URL","value":"http://idts-back.idts-test.svc.cluster.local:80"},{"name":"BACKEND_MAP","value":"{\"dev.idts.dpc.com.tn\":\"http://idts-front-service.idts-test.svc.cluster.local:80\",\"idts.back.dpc.com.tn\":\"http://idts-back.idts-test.svc.cluster.local:80\",\"front.kairos.dpc.com.tn\":\"http://kairos-front-service.kairos-test.svc.cluster.local:80\",\"dev.kairos.dpc.com.tn\":\"http://kairos-back-dev.kairos-test.svc.cluster.local:80\"}"},{"name":"BEEWAF_API_KEY","valueFrom":{"secretKeyRef":{"key":"BEEWAF_API_KEY","name":"beewaf-secrets"}}},{"name":"BEEWAF_RATE_LIMIT_MAX","value":"500"},{"name":"BEEWAF_RATE_LIMIT_WINDOW","value":"60"},{"name":"BEEWAF_DDOS_RPM_LIMIT","value":"3000"},{"name":"BEEWAF_DDOS_THROTTLE_MODE","value":"delay"}],"image":"depot.dpc.com.tn:8443/dev/beewaf:V-8.1","imagePullPolicy":"Always","livenessProbe":{"failureThreshold":5,"httpGet":{"path":"/health","port":8000},"initialDelaySeconds":60,"periodSeconds":15,"timeoutSeconds":5},"name":"beewaf","ports":[{"containerPort":8000,"name":"http","protocol":"TCP"}],"readinessProbe":{"failureThreshold":5,"httpGet":{"path":"/health","port":8000},"initialDelaySeconds":30,"periodSeconds":5,"successThreshold":1,"timeoutSeconds":3},"resources":{"limits":{"cpu":"1000m","memory":"2Gi"},"requests":{"cpu":"200m","memory":"512Mi"}},"volumeMounts":[{"mountPath":"/opt/beewaf-projects","name":"beewaf-projects","readOnly":true}]}],"imagePullSecrets":[{"name":"harbor-dev-secret"}],"nodeName":"testhamaster1","tolerations":[{"effect":"NoSchedule","key":"node-role.kubernetes.io/control-plane","operator":"Exists"}],"volumes":[{"hostPath":{"path":"/opt/beewaf-projects","type":"Directory"},"name":"beewaf-projects"}]}}}}
+  creationTimestamp: "2026-02-16T11:08:22Z"
+  generation: 113
+  labels:
+    app: beewaf
+    version: v7.2
+  name: beewaf
+  namespace: beewaf
+  resourceVersion: "12524114"
+  uid: 351a0ed8-d6ac-4a53-9cfa-abff4435f3b1
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 1
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: beewaf
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        co.elastic.logs/enabled: "true"
+        co.elastic.logs/json.add_error_key: "true"
+        co.elastic.logs/json.keys_under_root: "true"
+        kubectl.kubernetes.io/restartedAt: "2026-04-13T22:10:15Z"
+      creationTimestamp: null
+      labels:
+        app: beewaf
+        version: v7.2
+    spec:
+      containers:
+      - args:
+        - app.main:app
+        - --host
+        - 0.0.0.0
+        - --port
+        - "8000"
+        command:
+        - uvicorn
+        env:
+        - name: BEEWAF_MODEL_PATH
+          value: /app/models/model.pkl
+        - name: BEEWAF_TRAIN_DATA
+          value: /app/data/train_demo.csv
+        - name: ML_MODE
+          value: advanced
+        - name: BEEWAF_PROJECTS_DIR
+          value: /opt/beewaf-projects
+        - name: BACKEND_URL
+          value: http://idts-back.idts-test.svc.cluster.local:80
+        - name: BACKEND_MAP
+          value: '{"dev.idts.dpc.com.tn":"http://idts-front-service.idts-test.svc.cluster.local:80","idts.back.dpc.com.tn":"http://idts-back.idts-test.svc.cluster.local:80","front.kairos.dpc.com.tn":"http://kairos-front-service.kairos-test.svc.cluster.local:80","dev.kairos.dpc.com.tn":"http://kairos-back-dev.kairos-test.svc.cluster.local:80"}'
+        - name: BEEWAF_API_KEY
+          valueFrom:
+            secretKeyRef:
+              key: BEEWAF_API_KEY
+              name: beewaf-secrets
+        - name: BEEWAF_RATE_LIMIT_MAX
+          value: "500"
+        - name: BEEWAF_RATE_LIMIT_WINDOW
+          value: "60"
+        - name: BEEWAF_DDOS_RPM_LIMIT
+          value: "3000"
+        - name: BEEWAF_DDOS_THROTTLE_MODE
+          value: delay
+        image: depot.dpc.com.tn:8443/dev/beewaf:V-8.1
+        imagePullPolicy: Always
+        livenessProbe:
+          failureThreshold: 5
+          httpGet:
+            path: /health
+            port: 8000
+            scheme: HTTP
+          initialDelaySeconds: 60
+          periodSeconds: 15
+          successThreshold: 1
+          timeoutSeconds: 5
+        name: beewaf
+        ports:
+        - containerPort: 8000
+          name: http
+          protocol: TCP
+        readinessProbe:
+          failureThreshold: 5
+          httpGet:
+            path: /health
+            port: 8000
+            scheme: HTTP
+          initialDelaySeconds: 30
+          periodSeconds: 5
+          successThreshold: 1
+          timeoutSeconds: 3
+        resources:
+          limits:
+            cpu: "1"
+            memory: 2Gi
+          requests:
+            cpu: 200m
+            memory: 512Mi
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /app/waf/fp_manager.py
+          name: deadlock-fix
+          subPath: fp_manager.py
+        - mountPath: /app/app/fp_dashboard.py
+          name: deadlock-fix
+          subPath: fp_dashboard.py
+        - mountPath: /opt/beewaf-projects
+          name: beewaf-projects
+          readOnly: true
+      dnsPolicy: ClusterFirst
+      imagePullSecrets:
+      - name: harbor-dev-secret
+      nodeName: testhamaster1
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      terminationGracePeriodSeconds: 30
+      tolerations:
+      - effect: NoSchedule
+        key: node-role.kubernetes.io/control-plane
+        operator: Exists
+      volumes:
+      - configMap:
+          defaultMode: 420
+          name: beewaf-deadlock-fix
+        name: deadlock-fix
+      - hostPath:
+          path: /opt/beewaf-projects
+          type: Directory
+        name: beewaf-projects
+status:
+  availableReplicas: 1
+  conditions:
+  - lastTransitionTime: "2026-04-13T15:00:58Z"
+    lastUpdateTime: "2026-04-13T22:15:10Z"
+    message: ReplicaSet "beewaf-7c4ff5c484" has successfully progressed.
+    reason: NewReplicaSetAvailable
+    status: "True"
+    type: Progressing
+  - lastTransitionTime: "2026-04-13T22:15:52Z"
+    lastUpdateTime: "2026-04-13T22:15:52Z"
+    message: Deployment has minimum availability.
+    reason: MinimumReplicasAvailable
+    status: "True"
+    type: Available
+  observedGeneration: 113
+  readyReplicas: 1
+  replicas: 1
+  updatedReplicas: 1
