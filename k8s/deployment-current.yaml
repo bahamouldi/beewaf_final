@@ -74,7 +74,7 @@ spec:
           value: "3000"
         - name: BEEWAF_DDOS_THROTTLE_MODE
           value: delay
-        image: depot.dpc.com.tn:8443/dev/beewaf:V-8.1
+        image: depot.dpc.com.tn:8443/dev/beewaf:V-8.2
         imagePullPolicy: Always
         livenessProbe:
           failureThreshold: 5
