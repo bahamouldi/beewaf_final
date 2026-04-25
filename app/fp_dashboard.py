@@ -564,7 +564,7 @@ async def api_create_exception(request: Request, _api_key: str = Depends(verify_
         auto_approve=data.get("auto_approve", False),
         source=data.get("source", "manual"),
     )
-    return {"ok": True, "id": exc.exception_id}
+    return {"ok": True, "exception_id": exc.exception_id}
 
 
 @router.post("/api/exceptions/{exc_id}/approve")
@@ -641,7 +641,7 @@ async def api_violation_feedback(vio_id: str, request: Request, _api_key: str = 
 @router.post("/api/feedback")
 async def api_submit_feedback_by_reason(request: Request, _api_key: str = Depends(verify_fp_api_key)):
     data = await request.json()
-    feedback = data.get("feedback_type", "false_positive")
+    feedback = data.get("feedback", data.get("feedback_type", "false_positive"))
     reason = data.get("reason", "")
     result = fp_manager.get_manager().submit_feedback_by_reason(
         reason=reason,
