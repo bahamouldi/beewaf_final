@@ -2,3 +2,10 @@ __pycache__/
 *.pyc
 *.pkl.backup.*
 .env
+
+# IDE local tools
+.kilo/
+.qwen/
+
+# Grafana token — régénérer localement
+# .mcp.json
