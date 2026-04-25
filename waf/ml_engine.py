@@ -16,7 +16,9 @@ import json
 import pickle
 import re
 import math
+import time
 import logging
+import threading
 from typing import List, Dict, Any, Tuple, Optional
 from urllib.parse import unquote, urlparse, parse_qs
 from collections import Counter
@@ -415,13 +417,24 @@ class BeeWAFMLEngine:
             'random_forest': 0.45,     # High weight - best for classification
             'gradient_boosting': 0.55  # v7.0: Increased - best accuracy (95.2%)
         }
-        
+
         # Thresholds - higher threshold = less false positives
         self.attack_threshold = 0.65  # v7.0: Increased from 0.6 for fewer false positives
-        
+
         # Training stats
         self.is_trained = False
         self.training_stats = {}
+        self.last_trained_at: Optional[float] = None
+
+        # ── ML Lifecycle ──────────────────────────────────────────────────────
+        # "observation": ML runs but never blocks — collect traffic for training
+        # "active":      ML blocks when attack_score >= threshold
+        self.lifecycle_mode: str = "observation"
+
+        # Labeled dataset buffer — collected from real traffic + user feedback
+        self._dataset: List[Dict] = []
+        self._dataset_lock = threading.Lock()
+        self._dataset_max_size: int = 100_000
     
     def train(self, X: np.ndarray, y: np.ndarray, 
               test_size: float = 0.2) -> Dict[str, Any]:
@@ -879,10 +892,130 @@ class BeeWAFMLEngine:
         
         return 'anomaly'
     
+    # ── Dataset collection ────────────────────────────────────────────────────
+
+    def collect_sample(self, url: str, body: str, headers: Dict,
+                       method: str, label: int, reason: str = None) -> None:
+        """Store a labeled HTTP request sample for future training.
+
+        label: 0 = normal/FP, 1 = confirmed attack
+        """
+        try:
+            features = self.feature_extractor.extract_features(
+                url or "", body or "", headers or {}, method or "GET"
+            )
+            sample = {
+                "features": features.tolist(),
+                "label": label,
+                "reason": reason,
+                "timestamp": time.time(),
+            }
+            with self._dataset_lock:
+                self._dataset.append(sample)
+                if len(self._dataset) > self._dataset_max_size:
+                    # Drop oldest 10 % to make room
+                    self._dataset = self._dataset[self._dataset_max_size // 10:]
+        except Exception as exc:
+            log.debug("collect_sample failed: %s", exc)
+
+    def get_dataset_stats(self) -> Dict[str, Any]:
+        """Return counts and class distribution of the collected dataset."""
+        with self._dataset_lock:
+            total = len(self._dataset)
+            if total == 0:
+                return {"total": 0, "normal": 0, "attack": 0, "attack_ratio": 0.0,
+                        "oldest_ts": None, "newest_ts": None}
+            attacks = sum(s["label"] for s in self._dataset)
+            timestamps = [s["timestamp"] for s in self._dataset]
+            return {
+                "total": total,
+                "normal": total - attacks,
+                "attack": attacks,
+                "attack_ratio": round(attacks / total, 4),
+                "oldest_ts": min(timestamps),
+                "newest_ts": max(timestamps),
+            }
+
+    def train_from_dataset(self, save_path: str = None) -> Dict[str, Any]:
+        """Train the ensemble from the in-memory labeled dataset."""
+        with self._dataset_lock:
+            snapshot = list(self._dataset)
+
+        if len(snapshot) < 50:
+            return {"ok": False,
+                    "error": f"Need at least 50 labeled samples, have {len(snapshot)}"}
+
+        X = np.array([s["features"] for s in snapshot], dtype=np.float32)
+        y = np.array([s["label"] for s in snapshot], dtype=np.int32)
+
+        attacks = int(np.sum(y))
+        normals = int(np.sum(y == 0))
+        if attacks < 5 or normals < 5:
+            return {"ok": False,
+                    "error": f"Need ≥5 samples per class — have {normals} normal, {attacks} attack"}
+
+        result = self.train(X, y)
+        self.last_trained_at = time.time()
+
+        if save_path and result.get("ok"):
+            self.save(save_path)
+
+        return result
+
+    def save_dataset(self, path: str) -> bool:
+        """Persist the labeled dataset to a JSONL file."""
+        try:
+            dir_ = os.path.dirname(path)
+            if dir_:
+                os.makedirs(dir_, exist_ok=True)
+            with self._dataset_lock:
+                snapshot = list(self._dataset)
+            with open(path, "w", encoding="utf-8") as fh:
+                for s in snapshot:
+                    fh.write(json.dumps(
+                        {"features": s["features"], "label": s["label"],
+                         "reason": s.get("reason"), "timestamp": s.get("timestamp")}
+                    ) + "\n")
+            log.info("Dataset saved: %d samples → %s", len(snapshot), path)
+            return True
+        except Exception as exc:
+            log.error("save_dataset failed: %s", exc)
+            return False
+
+    def load_dataset(self, path: str) -> int:
+        """Load a previously saved JSONL dataset into memory."""
+        if not os.path.exists(path):
+            return 0
+        try:
+            loaded = []
+            with open(path, "r", encoding="utf-8") as fh:
+                for line in fh:
+                    line = line.strip()
+                    if line:
+                        loaded.append(json.loads(line))
+            with self._dataset_lock:
+                self._dataset = loaded[-self._dataset_max_size:]
+            log.info("Dataset loaded: %d samples from %s", len(self._dataset), path)
+            return len(self._dataset)
+        except Exception as exc:
+            log.error("load_dataset failed: %s", exc)
+            return 0
+
+    def clear_dataset(self) -> int:
+        """Clear the in-memory dataset. Returns number of samples removed."""
+        with self._dataset_lock:
+            n = len(self._dataset)
+            self._dataset = []
+        return n
+
+    # ── Model persistence ─────────────────────────────────────────────────────
+
     def save(self, path: str) -> bool:
         """Save all models to disk."""
         try:
-            os.makedirs(os.path.dirname(path), exist_ok=True)
+            dir_ = os.path.dirname(path)
+            if dir_:
+                os.makedirs(dir_, exist_ok=True)
             data = {
                 'scaler': self.scaler,
                 'isolation_forest': self.isolation_forest,
@@ -891,7 +1024,9 @@ class BeeWAFMLEngine:
                 'weights': self.weights,
                 'attack_threshold': self.attack_threshold,
                 'is_trained': self.is_trained,
-                'training_stats': self.training_stats
+                'training_stats': self.training_stats,
+                'lifecycle_mode': self.lifecycle_mode,
+                'last_trained_at': self.last_trained_at,
             }
             if joblib is not None:
                 joblib.dump(data, path)
@@ -920,9 +1055,11 @@ class BeeWAFMLEngine:
             self.random_forest = data.get('random_forest')
             self.gradient_boosting = data.get('gradient_boosting')
             self.weights = data.get('weights', self.weights)
-            self.attack_threshold = data.get('attack_threshold', 0.6)
+            self.attack_threshold = data.get('attack_threshold', 0.65)
             self.is_trained = data.get('is_trained', False)
             self.training_stats = data.get('training_stats', {})
+            self.lifecycle_mode = data.get('lifecycle_mode', self.lifecycle_mode)
+            self.last_trained_at = data.get('last_trained_at', None)
             
             log.info(f"Models loaded from {path}")
             return True
@@ -1065,6 +1202,45 @@ def is_attack(url: str, body: str, headers: Dict[str, str]) -> bool:
     """Simple interface for WAF middleware - returns True if attack detected."""
     result = predict_request(url, body, headers)
     return result.get('is_attack', False)
+
+
+# ── Lifecycle helpers (used by main.py and fp_dashboard.py) ──────────────────
+
+def get_lifecycle_mode() -> str:
+    return _global_engine.lifecycle_mode
+
+
+def set_lifecycle_mode(mode: str) -> None:
+    """Switch lifecycle mode. mode must be 'observation' or 'active'."""
+    if mode not in ("observation", "active"):
+        raise ValueError(f"Invalid lifecycle mode: {mode}")
+    _global_engine.lifecycle_mode = mode
+    log.info("ML lifecycle mode → %s", mode)
+
+
+def collect_sample(url: str, body: str, headers: Dict,
+                   method: str, label: int, reason: str = None) -> None:
+    _global_engine.collect_sample(url, body, headers, method, label, reason)
+
+
+def get_dataset_stats() -> Dict[str, Any]:
+    return _global_engine.get_dataset_stats()
+
+
+def train_from_dataset(save_path: str = None) -> Dict[str, Any]:
+    return _global_engine.train_from_dataset(save_path)
+
+
+def save_dataset(path: str) -> bool:
+    return _global_engine.save_dataset(path)
+
+
+def load_dataset(path: str) -> int:
+    return _global_engine.load_dataset(path)
+
+
+def clear_dataset() -> int:
+    return _global_engine.clear_dataset()
 
 
 if __name__ == '__main__':

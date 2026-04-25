@@ -25,8 +25,13 @@ from fastapi.responses import HTMLResponse, JSONResponse
 
 from waf import fp_manager
 from waf import auto_allowlist
+from waf import ml_engine
 # v8.0: Route Registry for centralized FP management
 from waf import route_registry
+
+# Path where the collected dataset is persisted (mirrors BEEWAF_ML_DATASET_PATH in main.py)
+_ML_DATASET_PATH = os.environ.get("BEEWAF_ML_DATASET_PATH", "data/ml_collected.jsonl")
+_ML_ENGINE_PATH = os.environ.get("BEEWAF_ML_ENGINE_PATH", "models/ml_engine.pkl")
 
 router = APIRouter(prefix="/fp-dashboard", tags=["fp-dashboard"])
 
@@ -119,6 +124,7 @@ tr:hover td{background:rgba(108,140,255,.03)}
  <a href="#" onclick="showTab('autotune')" id="nav-autotune">Auto-Tune</a>
  <a href="#" onclick="showTab('discover')" id="nav-discover">Auto-Discover</a>
  <a href="#" onclick="showTab('export')" id="nav-export">Import/Export</a>
+ <a href="#" onclick="showTab('mlengine')" id="nav-mlengine" style="color:var(--info)">ML Engine</a>
 </div>
 <div class="container">
 <div id="tab-policy" class="tab-content active">
@@ -187,7 +193,98 @@ tr:hover td{background:rgba(108,140,255,.03)}
 <div class="card"><h2>Policy Import / Export</h2><div style="display:flex;gap:10px;margin-bottom:12px"><button class="btn btn-primary" onclick="exportPolicy()">Export Current Policy</button><label class="btn" style="cursor:pointer">Import Policy <input type="file" accept=".json" style="display:none" onchange="importPolicy(event)"></label></div><textarea id="policy-json" style="width:100%;min-height:300px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:11px;font-family:monospace" readonly></textarea></div>
 <div class="card"><h2>Version History</h2><table id="versions-table"><thead><tr><th>Version</th><th>Time</th><th>Description</th></tr></thead><tbody></tbody></table></div>
 </div>
+
+<!-- ═══════════════════ ML ENGINE TAB ═══════════════════ -->
+<div id="tab-mlengine" class="tab-content">
+<div class="stats" id="ml-stats-cards"></div>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+
+<!-- Left column: Lifecycle + Training -->
+<div>
+<div class="card">
+<h2>Lifecycle Mode</h2>
+<div id="ml-lifecycle-display" style="margin-bottom:12px"></div>
+<div style="display:flex;gap:8px">
+  <button class="btn" id="btn-obs" onclick="mlSetMode('observation')">Observation</button>
+  <button class="btn" id="btn-active" onclick="mlSetMode('active')">Active (Blocking)</button>
 </div>
+<div style="margin-top:10px;font-size:11px;color:var(--muted)">
+  <b>Observation</b>: ML runs but never blocks. Collects labeled traffic for training.<br>
+  <b>Active</b>: ML blocks requests with attack score above threshold.
+</div>
+</div>
+
+<div class="card">
+<h2>Training</h2>
+<div id="ml-train-status" style="font-size:12px;color:var(--muted);margin-bottom:10px">—</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+  <button class="btn btn-primary" onclick="mlTrain()">Train on Collected Data</button>
+  <button class="btn" onclick="mlTrainCsic()">Train on CSIC Benchmark</button>
+</div>
+<div style="margin-top:8px;font-size:10px;color:var(--muted)">
+  CSIC = academic benchmark dataset. Collected = your real production traffic.
+</div>
+</div>
+
+<div class="card">
+<h2>Configuration</h2>
+<div class="form-group">
+  <label>Attack Threshold (0.0 – 1.0)</label>
+  <input type="number" id="ml-threshold" min="0.1" max="0.99" step="0.01" value="0.65" style="width:120px">
+  <div class="hint">Higher = fewer FPs but may miss attacks. Default: 0.65</div>
+</div>
+<div class="form-group">
+  <label>Model Weights (RF / GB)</label>
+  <div style="display:flex;gap:6px">
+    <input type="number" id="ml-w-rf" placeholder="RF 0.45" min="0" max="1" step="0.05" value="0.45" style="width:90px">
+    <input type="number" id="ml-w-gb" placeholder="GB 0.55" min="0" max="1" step="0.05" value="0.55" style="width:90px">
+  </div>
+  <div class="hint">Weights must sum to 1.0</div>
+</div>
+<button class="btn btn-primary" onclick="mlSaveConfig()">Save Config</button>
+</div>
+</div>
+
+<!-- Right column: Dataset + Model metrics -->
+<div>
+<div class="card">
+<h2>Collected Dataset</h2>
+<div id="ml-dataset-display" style="margin-bottom:10px"></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+  <button class="btn" onclick="mlSaveDataset()">Save to Disk</button>
+  <button class="btn btn-danger" onclick="mlClearDataset()">Clear Dataset</button>
+</div>
+<div style="margin-top:8px;font-size:10px;color:var(--muted)">
+  Normal samples are auto-collected from clean traffic (5% sampling).<br>
+  Labeled samples are added when you give feedback on violations.
+</div>
+</div>
+
+<div class="card">
+<h2>Model Performance</h2>
+<div id="ml-model-metrics" style="font-size:12px"></div>
+</div>
+
+<div class="card">
+<h2>Live Prediction Test</h2>
+<div class="form-group">
+  <label>URL to test</label>
+  <input type="text" id="ml-test-url" placeholder="/api/users?id=1 OR 1=1--" style="width:100%">
+</div>
+<div class="form-group">
+  <label>Body (optional)</label>
+  <textarea id="ml-test-body" style="height:40px"></textarea>
+</div>
+<button class="btn" onclick="mlTest()">Run Prediction</button>
+<div id="ml-test-result" style="margin-top:10px;font-size:12px;font-family:monospace"></div>
+</div>
+</div>
+
+</div><!-- /grid -->
+</div><!-- /tab-mlengine -->
+
+</div><!-- /container -->
 <div class="modal-overlay" id="modal-overlay" onclick="if(event.target===this)closeModal()">
 <div class="modal" id="modal-content"></div>
 </div>
@@ -415,9 +512,163 @@ async function scrapeAndApply(){
   }catch(e){document.getElementById('disc-status').innerHTML='❌ Error: '+e.message;}
 }
 
- function loadTab(t){const loaders={policy:loadPolicy,signatures:loadSignatures,exceptions:loadExceptions,violations:loadViolations,blocking:loadBlocking,ips:loadIPs,learning:loadLearning,autotune:loadAutoTune,discover:loadDiscover,export:loadVersions};if(loaders[t])loaders[t]()}
- function loadAll(){['policy','signatures','exceptions','violations','blocking','ips','learning','autotune','discover','export'].forEach(t=>loadTab(t))}
+ function loadTab(t){const loaders={policy:loadPolicy,signatures:loadSignatures,exceptions:loadExceptions,violations:loadViolations,blocking:loadBlocking,ips:loadIPs,learning:loadLearning,autotune:loadAutoTune,discover:loadDiscover,export:loadVersions,mlengine:loadMlEngine};if(loaders[t])loaders[t]()}
+ function loadAll(){['policy','signatures','exceptions','violations','blocking','ips','learning','autotune','discover','export','mlengine'].forEach(t=>loadTab(t))}
 document.addEventListener('DOMContentLoaded',()=>{loadPolicy();setInterval(()=>{const a=document.querySelector('.tab-content.active');if(a)loadTab(a.id.replace('tab-',''))},30000)});
+
+// ═══════════════════ ML ENGINE TAB JS ═══════════════════
+async function loadMlEngine(){
+  const d=await api('/ml/status');
+  if(!d||d.error)return;
+
+  // Stats cards
+  const lc=d.lifecycle_mode||'observation';
+  const trained=d.is_trained;
+  const ds=d.dataset||{};
+  document.getElementById('ml-stats-cards').innerHTML=`
+    <div class="stat-card"><div class="label">Lifecycle Mode</div>
+      <div class="value" style="font-size:16px;color:${lc==='active'?'var(--danger)':'var(--info)'}">
+        ${lc==='active'?'🔴 ACTIVE':'👁 OBSERVATION'}</div>
+      <div class="sub">${trained?'Model trained':'No model — collect data first'}</div></div>
+    <div class="stat-card"><div class="label">Dataset Size</div>
+      <div class="value">${(ds.total||0).toLocaleString()}</div>
+      <div class="sub">${(ds.normal||0).toLocaleString()} normal · ${(ds.attack||0).toLocaleString()} attack</div></div>
+    <div class="stat-card"><div class="label">Attack Ratio</div>
+      <div class="value">${((ds.attack_ratio||0)*100).toFixed(1)}%</div>
+      <div class="sub">in collected dataset</div></div>
+    <div class="stat-card"><div class="label">Last Trained</div>
+      <div class="value" style="font-size:14px">${d.last_trained_at?fmtTime(d.last_trained_at):'Never'}</div>
+      <div class="sub">Attack threshold: ${d.attack_threshold||0.65}</div></div>
+  `;
+
+  // Lifecycle display
+  document.getElementById('ml-lifecycle-display').innerHTML=`
+    <span class="badge badge-${lc==='active'?'blocking':'staging'}">${lc.toUpperCase()}</span>
+    <span style="font-size:11px;color:var(--muted);margin-left:8px">
+      ${lc==='active'?'ML is blocking requests above threshold':'ML runs silently — no blocking'}</span>
+  `;
+  document.getElementById('btn-obs').className='btn'+(lc==='observation'?' btn-primary':'');
+  document.getElementById('btn-active').className='btn'+(lc==='active'?' btn-danger':'');
+
+  // Dataset display
+  const oldestStr=ds.oldest_ts?fmtTime(ds.oldest_ts):'—';
+  const newestStr=ds.newest_ts?fmtTime(ds.newest_ts):'—';
+  document.getElementById('ml-dataset-display').innerHTML=`
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px">
+      <div><b>${(ds.total||0).toLocaleString()}</b> total samples</div>
+      <div><b>${(ds.normal||0).toLocaleString()}</b> normal (label 0)</div>
+      <div><b>${(ds.attack||0).toLocaleString()}</b> attack (label 1)</div>
+      <div><b>${((ds.attack_ratio||0)*100).toFixed(1)}%</b> attack ratio</div>
+      <div style="color:var(--muted)">From: ${oldestStr}</div>
+      <div style="color:var(--muted)">To: ${newestStr}</div>
+    </div>
+  `;
+
+  // Model metrics
+  const ts=d.training_stats||{};
+  const ens=ts.models?.ensemble;
+  if(ens){
+    document.getElementById('ml-model-metrics').innerHTML=`
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px">
+        <div><div style="color:var(--muted);font-size:10px">ACCURACY</div><b>${(ens.accuracy*100).toFixed(1)}%</b></div>
+        <div><div style="color:var(--muted);font-size:10px">PRECISION</div><b>${(ens.precision*100).toFixed(1)}%</b></div>
+        <div><div style="color:var(--muted);font-size:10px">RECALL</div><b>${(ens.recall*100).toFixed(1)}%</b></div>
+        <div><div style="color:var(--muted);font-size:10px">F1</div><b>${(ens.f1*100).toFixed(1)}%</b></div>
+      </div>
+      <div style="font-size:11px;color:var(--muted)">
+        Samples: ${ts.samples_total||0} total · ${ts.samples_train||0} train · ${ts.samples_test||0} test
+      </div>
+    `;
+  } else {
+    document.getElementById('ml-model-metrics').innerHTML='<div style="color:var(--muted)">No training stats yet — train the model first.</div>';
+  }
+
+  // Config
+  if(d.attack_threshold)document.getElementById('ml-threshold').value=d.attack_threshold;
+  if(d.weights){document.getElementById('ml-w-rf').value=d.weights.random_forest||0.45;document.getElementById('ml-w-gb').value=d.weights.gradient_boosting||0.55}
+}
+
+async function mlSetMode(mode){
+  const r=await api('/ml/mode','PUT',{mode});
+  if(r&&r.ok){alert('Mode changed to: '+mode);loadMlEngine();}
+}
+
+async function mlTrain(){
+  const btn=event.target;btn.disabled=true;btn.textContent='Training…';
+  document.getElementById('ml-train-status').textContent='Training in progress… (may take 30–120s)';
+  try{
+    const r=await fetch(API+'/ml/train',{method:'POST',headers:{'X-FP-API-Key':window.BEEWAF_FP_API_KEY||'','Content-Type':'application/json'},body:'{}' });
+    const d=await r.json();
+    if(d.ok){
+      const ens=d.models?.ensemble;
+      document.getElementById('ml-train-status').innerHTML=
+        ens?`✅ Training complete — Accuracy: ${(ens.accuracy*100).toFixed(1)}%  F1: ${(ens.f1*100).toFixed(1)}%  Samples: ${d.samples_total}`:
+        '✅ Training complete';
+      loadMlEngine();
+    } else {
+      document.getElementById('ml-train-status').innerHTML='❌ '+d.error;
+    }
+  }catch(e){document.getElementById('ml-train-status').innerHTML='❌ Error: '+e.message;}
+  btn.disabled=false;btn.textContent='Train on Collected Data';
+}
+
+async function mlTrainCsic(){
+  if(!confirm('Train on CSIC benchmark dataset? This overwrites the current model.'))return;
+  const btn=event.target;btn.disabled=true;btn.textContent='Training…';
+  document.getElementById('ml-train-status').textContent='Training on CSIC data… (may take 60–180s)';
+  try{
+    const r=await fetch(API+'/ml/train-csic',{method:'POST',headers:{'X-FP-API-Key':window.BEEWAF_FP_API_KEY||'','Content-Type':'application/json'},body:'{}'});
+    const d=await r.json();
+    if(d.ok){
+      const ens=d.models?.ensemble;
+      document.getElementById('ml-train-status').innerHTML=
+        ens?`✅ CSIC training complete — Accuracy: ${(ens.accuracy*100).toFixed(1)}%  F1: ${(ens.f1*100).toFixed(1)}%`:
+        '✅ CSIC training complete';
+      loadMlEngine();
+    } else {
+      document.getElementById('ml-train-status').innerHTML='❌ '+JSON.stringify(d);
+    }
+  }catch(e){document.getElementById('ml-train-status').innerHTML='❌ Error: '+e.message;}
+  btn.disabled=false;btn.textContent='Train on CSIC Benchmark';
+}
+
+async function mlSaveDataset(){
+  const r=await api('/ml/dataset/save','POST',{});
+  if(r&&r.ok)alert('Dataset saved to disk ('+r.samples+' samples)');
+}
+
+async function mlClearDataset(){
+  if(!confirm('Clear all collected samples? This cannot be undone.'))return;
+  const r=await api('/ml/dataset/clear','DELETE');
+  if(r&&r.ok){alert('Cleared '+r.removed+' samples');loadMlEngine();}
+}
+
+async function mlSaveConfig(){
+  const threshold=parseFloat(document.getElementById('ml-threshold').value);
+  const rf=parseFloat(document.getElementById('ml-w-rf').value);
+  const gb=parseFloat(document.getElementById('ml-w-gb').value);
+  if(isNaN(threshold)||threshold<0.1||threshold>0.99){alert('Threshold must be between 0.1 and 0.99');return;}
+  if(Math.abs(rf+gb-1.0)>0.01){alert('RF + GB weights must sum to 1.0');return;}
+  const r=await api('/ml/config','PUT',{attack_threshold:threshold,weights:{random_forest:rf,gradient_boosting:gb}});
+  if(r&&r.ok){alert('Configuration saved');loadMlEngine();}
+}
+
+async function mlTest(){
+  const url=document.getElementById('ml-test-url').value;
+  const body=document.getElementById('ml-test-body').value;
+  if(!url){alert('Enter a URL to test');return;}
+  const r=await api('/ml/predict','POST',{url,body});
+  if(!r)return;
+  const color=r.is_attack?'var(--danger)':r.attack_score>0.4?'var(--warning)':'var(--success)';
+  document.getElementById('ml-test-result').innerHTML=`
+    <div style="color:${color};font-size:14px;font-weight:700">${r.is_attack?'⚠ ATTACK DETECTED':'✅ NORMAL'}</div>
+    <div>Score: <b>${(r.attack_score*100).toFixed(1)}%</b>  |  Type: <b>${r.attack_type||'—'}</b></div>
+    <div style="color:var(--muted);margin-top:4px">
+      RF: ${((r.model_scores?.random_forest||0)*100).toFixed(1)}%
+      GB: ${((r.model_scores?.gradient_boosting||0)*100).toFixed(1)}%
+    </div>
+  `;
+}
 </script>
 <!-- v8.2 FIX: API key NEVER embedded in HTML. Prompt once, stored in sessionStorage. -->
 <script>
@@ -635,6 +886,19 @@ async def api_violation_feedback(vio_id: str, request: Request, _api_key: str = 
     if not v:
         return JSONResponse(status_code=404, content={"error": "not found"})
     _record_feedback_metric(feedback, v.reason)
+
+    # Collect labeled ML sample from user feedback
+    if feedback in ("false_positive", "confirmed_attack"):
+        label = 0 if feedback == "false_positive" else 1
+        try:
+            ml_engine.collect_sample(
+                v.url or "", v.body_preview or "",
+                v.request_headers or {}, v.method or "GET",
+                label=label, reason=v.reason,
+            )
+        except Exception:
+            pass
+
     return {"ok": True}
 
 
@@ -653,6 +917,24 @@ async def api_submit_feedback_by_reason(request: Request, _api_key: str = Depend
         notes=data.get("notes", ""),
     )
     _record_feedback_metric(feedback, reason)
+
+    # Bulk label: collect samples for all matching violations
+    if feedback in ("false_positive", "confirmed_attack"):
+        label = 0 if feedback == "false_positive" else 1
+        try:
+            mgr = fp_manager.get_manager()
+            path_filter = data.get("path", "")
+            for v in mgr.list_violations(reason=reason if reason else None):
+                if path_filter and v.url and path_filter not in v.url:
+                    continue
+                ml_engine.collect_sample(
+                    v.url or "", v.body_preview or "",
+                    v.request_headers or {}, v.method or "GET",
+                    label=label, reason=v.reason,
+                )
+        except Exception:
+            pass
+
     return {"ok": True, "result": result}
 
 
@@ -1039,3 +1321,124 @@ async def api_route_registry_reload(_api_key: str = Depends(verify_fp_api_key)):
     """Reload route database from file (after re-scraping)."""
     route_registry.get_registry().reload()
     return {"ok": True, "stats": route_registry.get_registry().get_route_stats()}
+
+
+# ================================================================
+# ML Engine API — lifecycle, dataset, training, prediction
+# ================================================================
+
+@router.get("/api/ml/status")
+async def api_ml_status(_api_key: str = Depends(verify_fp_api_key)):
+    """Full ML engine status: lifecycle mode, model metrics, dataset stats."""
+    engine = ml_engine.get_engine()
+    return {
+        "lifecycle_mode": engine.lifecycle_mode,
+        "is_trained": engine.is_trained,
+        "last_trained_at": engine.last_trained_at,
+        "attack_threshold": engine.attack_threshold,
+        "weights": engine.weights,
+        "training_stats": engine.training_stats,
+        "dataset": ml_engine.get_dataset_stats(),
+    }
+
+
+@router.put("/api/ml/mode")
+async def api_ml_set_mode(request: Request, _api_key: str = Depends(verify_fp_api_key)):
+    """Switch lifecycle mode: 'observation' or 'active'."""
+    data = await request.json()
+    mode = data.get("mode", "")
+    try:
+        ml_engine.set_lifecycle_mode(mode)
+        engine = ml_engine.get_engine()
+        if engine.is_trained and os.path.exists(_ML_ENGINE_PATH):
+            engine.save(_ML_ENGINE_PATH)
+    except ValueError as exc:
+        return JSONResponse(status_code=400, content={"error": str(exc)})
+    return {"ok": True, "lifecycle_mode": mode}
+
+
+@router.post("/api/ml/train")
+async def api_ml_train(_api_key: str = Depends(verify_fp_api_key)):
+    """Train the ML engine from the collected traffic dataset."""
+    result = ml_engine.train_from_dataset(_ML_ENGINE_PATH)
+    if not result.get("ok"):
+        return JSONResponse(status_code=400, content=result)
+    ml_engine.save_dataset(_ML_DATASET_PATH)
+    return result
+
+
+@router.post("/api/ml/train-csic")
+async def api_ml_train_csic(_api_key: str = Depends(verify_fp_api_key)):
+    """Train the ML engine from the CSIC 2010 benchmark dataset."""
+    csic_path = os.environ.get("BEEWAF_CSIC_DATA", "data/csic_database.csv")
+    if not os.path.exists(csic_path):
+        return JSONResponse(status_code=404, content={"error": f"CSIC data not found: {csic_path}"})
+    from waf import ml_engine as _mle
+    result = _mle.train_from_csic(csic_path, _ML_ENGINE_PATH)
+    if not result.get("ok"):
+        return JSONResponse(status_code=500, content=result)
+    return result
+
+
+@router.get("/api/ml/dataset")
+async def api_ml_dataset(_api_key: str = Depends(verify_fp_api_key)):
+    """Get collected dataset statistics."""
+    return ml_engine.get_dataset_stats()
+
+
+@router.post("/api/ml/dataset/save")
+async def api_ml_dataset_save(_api_key: str = Depends(verify_fp_api_key)):
+    """Persist the collected dataset to disk."""
+    stats = ml_engine.get_dataset_stats()
+    ok = ml_engine.save_dataset(_ML_DATASET_PATH)
+    return {"ok": ok, "samples": stats.get("total", 0), "path": _ML_DATASET_PATH}
+
+
+@router.delete("/api/ml/dataset/clear")
+async def api_ml_dataset_clear(_api_key: str = Depends(verify_fp_api_key)):
+    """Clear all collected samples from memory (does not delete disk file)."""
+    removed = ml_engine.clear_dataset()
+    return {"ok": True, "removed": removed}
+
+
+@router.put("/api/ml/config")
+async def api_ml_config(request: Request, _api_key: str = Depends(verify_fp_api_key)):
+    """Update attack threshold and model weights."""
+    data = await request.json()
+    engine = ml_engine.get_engine()
+    if "attack_threshold" in data:
+        t = float(data["attack_threshold"])
+        if not (0.1 <= t <= 0.99):
+            return JSONResponse(status_code=400, content={"error": "threshold must be 0.1–0.99"})
+        engine.attack_threshold = t
+    if "weights" in data:
+        w = data["weights"]
+        rf = float(w.get("random_forest", engine.weights["random_forest"]))
+        gb = float(w.get("gradient_boosting", engine.weights["gradient_boosting"]))
+        if abs(rf + gb - 1.0) > 0.01:
+            return JSONResponse(status_code=400, content={"error": "weights must sum to 1.0"})
+        engine.weights["random_forest"] = rf
+        engine.weights["gradient_boosting"] = gb
+        engine.weights["isolation_forest"] = 0.0
+    if engine.is_trained and os.path.exists(_ML_ENGINE_PATH):
+        engine.save(_ML_ENGINE_PATH)
+    return {"ok": True, "attack_threshold": engine.attack_threshold, "weights": engine.weights}
+
+
+@router.post("/api/ml/predict")
+async def api_ml_predict(request: Request, _api_key: str = Depends(verify_fp_api_key)):
+    """Run a live ML prediction on a URL + body."""
+    data = await request.json()
+    url = data.get("url", "")
+    body = data.get("body", "")
+    headers = data.get("headers", {})
+    method = data.get("method", "GET")
+    result = ml_engine.predict_request(url, body, headers, method)
+    # Convert numpy types to native Python so FastAPI can serialize the response
+    return {
+        "is_attack": bool(result.get("is_attack", False)),
+        "attack_score": float(result.get("attack_score", 0)),
+        "attack_type": result.get("attack_type"),
+        "model_scores": {k: float(v) for k, v in (result.get("model_scores") or {}).items() if isinstance(v, (int, float)) or hasattr(v, '__float__')},
+        "reason": result.get("reason"),
+    }

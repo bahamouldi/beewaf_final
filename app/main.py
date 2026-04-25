@@ -226,9 +226,16 @@ MODEL_PATH = os.environ.get("BEEWAF_MODEL_PATH", "models/model.pkl")
 ML_ENGINE_PATH = os.environ.get("BEEWAF_ML_ENGINE_PATH", "models/ml_engine.pkl")
 TRAIN_DATA = os.environ.get("BEEWAF_TRAIN_DATA", "data/train_demo.csv")
 CSIC_DATA = os.environ.get("BEEWAF_CSIC_DATA", "data/csic_database.csv")
+# Path where collected traffic samples are persisted between restarts
+ML_DATASET_PATH = os.environ.get("BEEWAF_ML_DATASET_PATH", "data/ml_collected.jsonl")
 
-# ML Detection Mode: 'legacy' (IsolationForest only) or 'advanced' (3 models ensemble)
+# ML Detection Mode — only 'advanced' (3-model ensemble) is used in production
 ML_MODE = os.environ.get("BEEWAF_ML_MODE", "advanced")
+
+# Sampling rate for normal (non-blocked) requests added to the training dataset
+# 0.05 = 5% of clean requests are stored as label-0 samples
+_ML_NORMAL_SAMPLE_RATE = float(os.environ.get("BEEWAF_ML_SAMPLE_RATE", "0.05"))
+_ml_sample_counter = 0  # rolling counter — no lock needed (approximate is fine)
 
 # API Key Authentication
 API_KEY = os.environ.get("BEEWAF_API_KEY", "changeme-default-key-not-secure")
@@ -247,26 +254,23 @@ async def verify_api_key(api_key: str = Depends(api_key_header)):
 def startup_event():
     log.info("Startup: initializing ML models")
 
-    # Load advanced ML engine (3 models)
+    # Load advanced ML engine (3-model ensemble — the only supported mode)
     if ML_MODE == "advanced":
         loaded = ml_engine.load_engine(ML_ENGINE_PATH)
         if loaded:
-            log.info("Loaded advanced ML engine (3 models) from %s", ML_ENGINE_PATH)
+            lc = ml_engine.get_lifecycle_mode()
+            log.info("Loaded advanced ML engine from %s  [lifecycle=%s]", ML_ENGINE_PATH, lc)
         else:
             log.warning(
-                "Advanced ML engine not available at %s — running in regex-only mode (use /admin/retrain-ml to train)",
+                "Advanced ML engine not found at %s — observation mode active, "
+                "collect traffic then train via FP Dashboard → ML Engine tab",
                 ML_ENGINE_PATH,
             )
 
-    # Load legacy model (backwards compatibility)
-    loaded = anomaly.load_model(MODEL_PATH)
-    if not loaded:
-        log.warning(
-            "No legacy model found at %s — regex-only mode (use /admin/retrain to train)",
-            MODEL_PATH,
-        )
-    else:
-        log.info("Loaded legacy model from %s", MODEL_PATH)
+    # Load previously collected training dataset
+    n = ml_engine.load_dataset(ML_DATASET_PATH)
+    if n:
+        log.info("Restored %d labeled samples from %s", n, ML_DATASET_PATH)
 
     # v7.0: Pre-initialize Policy Manager (avoid lazy init on first request)
     try:
@@ -1982,26 +1986,37 @@ async def waf_middleware(request: Request, call_next):
             status_code=403, content={"blocked": True, "reason": reason}
         )
 
-    # anomaly detection (Advanced ML or Legacy)
+    # anomaly detection — advanced ML engine only
     try:
+        global _ml_sample_counter
         ml_result = None
         is_anomaly = False
+        attack_reason = "ml-anomaly"
+        attack_score = 0.0
 
-        if ML_MODE == "advanced" and ml_engine.get_engine().is_trained:
-            # Use advanced 3-model ensemble
+        engine = ml_engine.get_engine()
+        lifecycle = engine.lifecycle_mode  # "observation" | "active"
+
+        if ML_MODE == "advanced" and engine.is_trained:
             ml_result = ml_engine.predict_request(
                 full_path, body_text, dict(request.headers)
             )
-            is_anomaly = ml_result.get("is_attack", False)
-            attack_reason = f"ml-{ml_result.get('attack_type', 'anomaly')}"
             attack_score = ml_result.get("attack_score", 0)
-        else:
-            # Fallback to legacy IsolationForest
-            is_anomaly = anomaly.is_anomaly_for_request(
-                full_path, body_text, dict(request.headers)
-            )
-            attack_reason = "anomaly"
-            attack_score = 1.0 if is_anomaly else 0.0
+            attack_reason = f"ml-{ml_result.get('attack_type', 'anomaly')}"
+
+            if lifecycle == "active":
+                # Active mode: ML can block
+                is_anomaly = ml_result.get("is_attack", False)
+            else:
+                # Observation mode: log score but never block via ML
+                if ml_result.get("is_attack"):
+                    log.info(
+                        "ML observation — would block but mode=observation",
+                        extra={"event": "ml-observe", "path": path,
+                               "score": round(attack_score, 3),
+                               "type": ml_result.get("attack_type")},
+                    )
+                is_anomaly = False
 
         if is_anomaly:
             # v7.0: FP Manager — check exceptions and staging for ML blocks
@@ -2222,6 +2237,20 @@ async def waf_middleware(request: Request, call_next):
             )
     except Exception:
         log.debug("Correlation engine error", exc_info=True)
+
+    # ── ML normal-traffic sampling ────────────────────────────────────────────
+    # Collect a small percentage of clean requests as label-0 (normal) samples
+    # so the model learns what legitimate traffic looks like.
+    try:
+        if ML_MODE == "advanced" and _ML_NORMAL_SAMPLE_RATE > 0:
+            _ml_sample_counter += 1
+            period = max(1, int(1.0 / _ML_NORMAL_SAMPLE_RATE))
+            if _ml_sample_counter % period == 0:
+                ml_engine.collect_sample(
+                    full_path, body_text, dict(request.headers), method, label=0
+                )
+    except Exception:
+        pass
 
     # passthrough
     response = await call_next(request)
@@ -2460,10 +2489,13 @@ def ml_stats():
     engine = ml_engine.get_engine()
     return {
         "ml_mode": ML_MODE,
+        "lifecycle_mode": engine.lifecycle_mode,
         "is_trained": engine.is_trained,
+        "last_trained_at": engine.last_trained_at,
         "training_stats": engine.training_stats,
         "weights": engine.weights,
         "attack_threshold": engine.attack_threshold,
+        "dataset": ml_engine.get_dataset_stats(),
     }
 
 
@@ -2495,14 +2527,40 @@ def retrain():
 
 @app.post("/admin/retrain-ml", dependencies=[Depends(verify_api_key)])
 def retrain_ml():
-    """Retrain advanced ML engine from CSIC data."""
+    """Retrain advanced ML engine from CSIC benchmark data."""
     if not os.path.exists(CSIC_DATA):
         raise HTTPException(status_code=404, detail=f"CSIC data not found: {CSIC_DATA}")
-
     result = ml_engine.train_from_csic(CSIC_DATA, ML_ENGINE_PATH)
     if not result.get("ok"):
         raise HTTPException(status_code=500, detail=result)
     return result
+
+
+@app.post("/admin/retrain-ml-dataset", dependencies=[Depends(verify_api_key)])
+def retrain_ml_from_dataset():
+    """Retrain advanced ML engine from the collected traffic dataset."""
+    result = ml_engine.train_from_dataset(ML_ENGINE_PATH)
+    if not result.get("ok"):
+        raise HTTPException(status_code=400, detail=result)
+    # Persist dataset after successful training
+    ml_engine.save_dataset(ML_DATASET_PATH)
+    return result
+
+
+@app.put("/admin/ml-lifecycle", dependencies=[Depends(verify_api_key)])
+async def set_ml_lifecycle(request: Request):
+    """Switch ML lifecycle mode: 'observation' or 'active'."""
+    data = await request.json()
+    mode = data.get("mode", "")
+    try:
+        ml_engine.set_lifecycle_mode(mode)
+        # Persist new mode in the model file if it exists
+        engine = ml_engine.get_engine()
+        if engine.is_trained and os.path.exists(ML_ENGINE_PATH):
+            engine.save(ML_ENGINE_PATH)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"ok": True, "lifecycle_mode": mode}
 
 
 if not BACKEND_URL:
