@@ -31,7 +31,21 @@ from dataclasses import dataclass, field, asdict
 
 log = logging.getLogger("beewaf.policy_manager")
 
-DATA_DIR = os.environ.get("BEEWAF_DATA_DIR", "/tmp/beewaf_policy")
+# FIX CRITIQUE v8.1: Use persistent storage instead of /tmp
+# /tmp is cleared on pod restart in Kubernetes — all FP exceptions, violations,
+# and trusted IPs would be lost. Use /app/data/policy (backed by PVC in K8s)
+# or fall back to /tmp only for local dev.
+def _get_data_dir() -> str:
+    env_dir = os.environ.get("BEEWAF_DATA_DIR", "")
+    if env_dir:
+        return env_dir
+    # In K8s, /app/data is backed by PersistentVolumeClaim
+    if os.path.isdir("/app/data"):
+        return "/app/data/policy"
+    # Fallback for local development
+    return "/tmp/beewaf_policy"
+
+DATA_DIR = _get_data_dir()
 POLICY_FILE = os.path.join(DATA_DIR, "security_policy.json")
 
 # ============================================================================
@@ -256,8 +270,10 @@ class PolicyException:
         if self.scope_type == SCOPE_URL:
             return path == self.scope_value or path.startswith(self.scope_value + "/")
         if self.scope_type == SCOPE_URL_WILDCARD:
-            pattern = self.scope_value.replace(".", r"\.").replace("*", ".*")
-            return bool(re.match(pattern, path))
+            # FIX MOYEN v8.1: Use re.escape() to safely handle special regex characters
+            # in scope_value (e.g., "/api/users/[id]" should match literally, not as char class)
+            pattern = re.escape(self.scope_value).replace(r"\*", ".*")
+            return bool(re.match("^" + pattern + "$", path))
         if self.scope_type == SCOPE_PARAMETER:
             combined = f"{url} {body}"
             return self.scope_value in combined
@@ -493,7 +509,7 @@ class SecurityPolicy:
 
 class PolicyManager:
     def __init__(self):
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()  # FIX MOYEN v8.1: Use RLock for reentrant locking (get_policy_summary calls within locked sections)
         self.policy = SecurityPolicy()
         self.violations: List[Violation] = []
         self.learned_entities: Dict[str, LearnedEntity] = {}
@@ -513,25 +529,26 @@ class PolicyManager:
     # ================================================================
 
     def get_policy_summary(self) -> dict:
-        p = self.policy
-        # NOTE: Don't acquire lock here — callers should already hold it
-        # This method is called from get_violation_stats() which already holds the lock
-        return {
-            "policy_id": p.policy_id,
-            "name": p.name,
-            "enforcement_mode": p.enforcement_mode,
-            "enforcement_readiness": p.enforcement_readiness,
-            "total_signatures": p.total_signatures,
-            "active_signatures": p.active_signatures,
-            "staging_signatures": p.staging_signatures,
-            "disabled_signatures": p.disabled_signatures,
-            "active_exceptions": p.active_exceptions,
-            "pending_exceptions": p.pending_exceptions,
-            "trusted_ip_count": p.trusted_ip_count,
-            "disallowed_ip_count": len(p.disallowed_ips),
-            "created_at": p.created_at,
-            "updated_at": p.updated_at,
-        }
+        # FIX MOYEN v8.1: Acquire lock internally for thread safety
+        # Previously relied on callers holding the lock — error-prone
+        with self._lock:
+            p = self.policy
+            return {
+                "policy_id": p.policy_id,
+                "name": p.name,
+                "enforcement_mode": p.enforcement_mode,
+                "enforcement_readiness": p.enforcement_readiness,
+                "total_signatures": p.total_signatures,
+                "active_signatures": p.active_signatures,
+                "staging_signatures": p.staging_signatures,
+                "disabled_signatures": p.disabled_signatures,
+                "active_exceptions": p.active_exceptions,
+                "pending_exceptions": p.pending_exceptions,
+                "trusted_ip_count": p.trusted_ip_count,
+                "disallowed_ip_count": len(p.disallowed_ips),
+                "created_at": p.created_at,
+                "updated_at": p.updated_at,
+            }
 
     def set_enforcement_mode(self, mode: str) -> dict:
         if mode not in (
@@ -939,6 +956,7 @@ class PolicyManager:
         feedback_by: str = "admin",
         notes: str = "",
     ) -> Optional[Violation]:
+        target = None
         with self._lock:
             for v in self.violations:
                 if v.violation_id == violation_id:
@@ -956,9 +974,19 @@ class PolicyManager:
                         if sig:
                             sig.true_positive_count += 1
                     self.policy.updated_at = time.time()
-                    self._schedule_save()
-                    return v
-        return None
+                    target = v
+                    break
+            if target is None:
+                return None
+            self._schedule_save()
+        # v8.2: Auto feedback-loop — add path to allowlist immediately on FP
+        if feedback == FEEDBACK_FP:
+            try:
+                from waf import auto_allowlist
+                auto_allowlist.get_engine().add_path_for_violation(asdict(target))
+            except Exception as e:
+                log.warning(f"Auto-allowlist on FP feedback failed: {e}")
+        return target
 
     def submit_feedback_by_reason(
         self,
@@ -971,6 +999,9 @@ class PolicyManager:
         notes: str = "",
     ) -> Optional[dict]:
         sig_update = {}
+        backfilled = 0
+        matched_violation = None
+        clean_path = (path or "").split("?")[0].rstrip("/")
         with self._lock:
             sig = self.policy.signatures.get(reason)
             if not sig:
@@ -989,8 +1020,39 @@ class PolicyManager:
                 "fp_rate": sig.fp_rate,
                 "confidence": sig.confidence,
             }
+            # v8.2 FIX #4: Backfill — apply feedback to past matching violations
+            for v in self.violations:
+                if v.feedback != FEEDBACK_UNDECIDED:
+                    continue
+                if v.reason != reason:
+                    continue
+                if client_ip and v.client_ip != client_ip:
+                    continue
+                if method and v.method and v.method != method:
+                    continue
+                if clean_path:
+                    v_path = (v.url or "").split("?")[0].rstrip("/")
+                    if v_path != clean_path:
+                        continue
+                v.feedback = feedback
+                v.feedback_by = feedback_by
+                v.feedback_at = time.time()
+                v.feedback_notes = notes
+                if feedback == FEEDBACK_FP:
+                    v.is_false_positive = True
+                if matched_violation is None:
+                    matched_violation = v
+                backfilled += 1
         self._maybe_auto_tune(reason)
         self._schedule_save()
+        sig_update["backfilled_violations"] = backfilled
+        # v8.2: Auto feedback-loop on FP
+        if feedback == FEEDBACK_FP and matched_violation is not None:
+            try:
+                from waf import auto_allowlist
+                auto_allowlist.get_engine().add_path_for_violation(asdict(matched_violation))
+            except Exception as e:
+                log.warning(f"Auto-allowlist on FP feedback (by_reason) failed: {e}")
         return sig_update
 
     def list_violations(
@@ -1398,13 +1460,10 @@ class PolicyManager:
             return "rce"
         if "info" in r or "disclosure" in r:
             return "info_disclosure"
-        if "session" in r:
-            return "session_hijacking"
         if "header" in r:
             return "header_injection"
         if "log" in r:
             return "log_injection"
-        if "cve" in r:
             return "cve_exploit"
         if "evas" in r or "encoding" in r:
             return "encoding_evasion"
@@ -1477,6 +1536,9 @@ class PolicyManager:
             tmp = POLICY_FILE + ".tmp"
             with open(tmp, "w") as f:
                 json.dump(data, f, indent=2, default=str)
+                # FIX MOYEN v8.1: Explicit flush + fsync to prevent data loss on crash
+                f.flush()
+                os.fsync(f.fileno())
             os.replace(tmp, POLICY_FILE)
         except Exception as e:
             log.error(f"Failed to save policy data: {e}")

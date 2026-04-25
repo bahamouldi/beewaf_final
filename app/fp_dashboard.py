@@ -15,7 +15,9 @@ Web UI + REST API mirroring F5 ASM management interface:
 import json
 import os
 import subprocess
+import sys
 import time
+from dataclasses import asdict
 from typing import Optional
 
 from fastapi import APIRouter, Request, Query, UploadFile, File
@@ -193,7 +195,7 @@ tr:hover td{background:rgba(108,140,255,.03)}
 const API='/fp-dashboard/api';
 let _sigFilter='all',_vioFilter='all';
 function showTab(t){document.querySelectorAll('.tab-content').forEach(e=>e.classList.remove('active'));document.querySelectorAll('.nav a').forEach(e=>e.classList.remove('active'));document.getElementById('tab-'+t).classList.add('active');document.getElementById('nav-'+t).classList.add('active');loadTab(t)}
-async function api(p,o){const r=await fetch(API+p,o);return r.json()}
+async function api(p,method,body){const headers={'X-FP-API-Key':window.BEEWAF_FP_API_KEY||''};if(method)headers['Content-Type']='application/json';const o={method:method||'GET',headers,body:body?JSON.stringify(body):undefined};const r=await fetch(API+p,o);if(r.status===401||r.status===403){if(confirm('Auth failed ('+r.status+'). Reset API key and reload?')){window.beewafResetKey()}return{}}return r.json()}
 function fmtTime(ts){if(!ts)return'-';const d=new Date(ts*1000);return d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+' '+d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})}
 function fmtDur(s){if(!s||s<=0)return'-';if(s<60)return Math.round(s)+'s';if(s<3600)return Math.round(s/60)+'m';if(s<86400)return Math.round(s/3600)+'h';return Math.round(s/86400)+'d'}
 function sevBadge(s){const m={critical:'badge-critical',high:'badge-high',medium:'badge-medium',low:'badge-low'};return'<span class="badge '+(m[s]||'')+'">'+s+'</span>'}
@@ -228,7 +230,7 @@ const tr=document.getElementById('top-reasons');let thtml='<table><thead><tr><th
 for(const r of d.top_reasons||[]){thtml+=`<tr><td><span class="tag">${r.reason}</span></td><td>${r.hits}</td></tr>`}
 thtml+='</tbody></table>';tr.innerHTML=thtml}
 
-async function setMode(m){await api('/policy/mode','PUT',{headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:m})});loadPolicy()}
+async function setMode(m){await api('/policy/mode','PUT',{mode:m});loadPolicy()}
 
 async function loadSignatures(){
 const d=await api('/signatures?limit=100&mode='+(_sigFilter==='all'?'':_sigFilter));
@@ -242,7 +244,7 @@ ${s.mode==='disabled'?`<button class="btn btn-sm btn-success" onclick="setSigMod
 </td></tr>`}
 document.querySelector('#sig-table tbody').innerHTML=h||'<tr><td colspan="8" class="empty">No signatures</td></tr>'}
 
-async function setSigMode(id,mode){await api('/signatures/'+id+'/mode','PUT',{headers:{'Content-Type':'application/json'},body:JSON.stringify({mode})});loadSignatures()}
+async function setSigMode(id,mode){await api('/signatures/'+id+'/mode','PUT',{mode});loadSignatures()}
 
 async function loadExceptions(){
 const d=await api('/exceptions');
@@ -267,8 +269,8 @@ fbBadge(v.feedback);
 h+=`<tr><td>${fmtTime(v.timestamp)}</td><td>${v.client_ip}</td><td>${v.method}</td><td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${v.url}</td><td><span class="tag">${v.reason}</span></td><td>${v.violation_type}</td><td>${sevBadge(v.severity)}</td><td>${act}</td></tr>`}
 document.querySelector('#vio-table tbody').innerHTML=h||'<tr><td colspan="9" class="empty">No violations</td></tr>'}
 
-async function markFP(id){await api('/violations/'+id+'/feedback','POST',{headers:{'Content-Type':'application/json'},body:JSON.stringify({feedback:'false_positive',feedback_by:'dashboard'})});loadViolations()}
-async function markAttack(id){await api('/violations/'+id+'/feedback','POST',{headers:{'Content-Type':'application/json'},body:JSON.stringify({feedback:'confirmed_attack',feedback_by:'dashboard'})});loadViolations()}
+async function markFP(id){await api('/violations/'+id+'/feedback','POST',{feedback:'false_positive',feedback_by:'dashboard'});loadViolations()}
+async function markAttack(id){await api('/violations/'+id+'/feedback','POST',{feedback:'confirmed_attack',feedback_by:'dashboard'});loadViolations()}
 
 async function loadBlocking(){
 const d=await api('/blocking-settings');
@@ -279,7 +281,7 @@ for(const b of d){h+=`<tr><td>${b.violation_type}</td>
 <td><input type="checkbox" ${b.learn?'checked':''} onchange="setBlocking('${b.violation_type}','learn',this.checked)"></td></tr>`}
 document.querySelector('#blocking-table tbody').innerHTML=h}
 
-async function setBlocking(vt,field,val){const d={};d[field]=val;await api('/blocking-settings/'+vt,'PUT',{headers:{'Content-Type':'application/json'},body:JSON.stringify(d)})}
+async function setBlocking(vt,field,val){const d={};d[field]=val;await api('/blocking-settings/'+vt,'PUT',d)}
 
 async function loadIPs(){
 const trusted=await api('/trusted-ips');const disallowed=await api('/disallowed-ips');
@@ -312,11 +314,11 @@ document.querySelector('#threshold-table tbody').innerHTML=th||'<tr><td colspan=
 let hh='';for(const a of(d.history||[])){hh+=`<tr><td>${fmtTime(a.timestamp)}</td><td><span class="tag">${a.reason}</span></td><td>${a.old_value.toFixed(3)}</td><td>${a.new_value.toFixed(3)}</td><td style="max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${a.trigger}</td></tr>`}
 document.querySelector('#tuning-history-table tbody').innerHTML=hh||'<tr><td colspan="5" class="empty">No adjustments</td></tr>'}
 
-async function saveAutoTune(){const d={enabled:document.getElementById('at-enabled').value==='true',target_fp_rate:parseFloat(document.getElementById('at-target').value),min_samples:parseInt(document.getElementById('at-min-samples').value),adjustment_cooldown_hours:parseInt(document.getElementById('at-cooldown').value)};await api('/auto-tune/config','PUT',{headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});loadAutoTune()}
+async function saveAutoTune(){const d={enabled:document.getElementById('at-enabled').value==='true',target_fp_rate:parseFloat(document.getElementById('at-target').value),min_samples:parseInt(document.getElementById('at-min-samples').value),adjustment_cooldown_hours:parseInt(document.getElementById('at-cooldown').value)};await api('/auto-tune/config','PUT',d);loadAutoTune()}
 async function removeThreshold(r){await api('/auto-tune/threshold/'+r,'DELETE');loadAutoTune()}
 
 async function exportPolicy(){const d=await api('/policy/export');document.getElementById('policy-json').value=JSON.stringify(d,null,2);loadVersions()}
-async function importPolicy(ev){const f=ev.target.files[0];if(!f)return;const txt=await f.text();const data=JSON.parse(txt);await api('/policy/import','POST',{headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});alert('Policy imported');loadAll()}
+async function importPolicy(ev){const f=ev.target.files[0];if(!f)return;const txt=await f.text();const data=JSON.parse(txt);await api('/policy/import','POST',data);alert('Policy imported');loadAll()}
 async function loadVersions(){const d=await api('/policy/versions');let h='';for(const v of d){h+=`<tr><td>${v.version}</td><td>${fmtTime(v.timestamp)}</td><td>${v.description}</td></tr>`}document.querySelector('#versions-table tbody').innerHTML=h||'<tr><td colspan="3" class="empty">No versions</td></tr>'}
 
 function showModal(type){const m=document.getElementById('modal-content');
@@ -348,14 +350,14 @@ function closeModal(){document.getElementById('modal-overlay').classList.remove(
 async function createException(){const sigs=document.getElementById('exc-sigs').value.split(',').map(s=>s.trim()).filter(Boolean);
 const d={name:document.getElementById('exc-name').value,scope_type:document.getElementById('exc-scope').value,scope_value:document.getElementById('exc-value').value,scope_method:document.getElementById('exc-method').value,signature_filter:sigs,description:document.getElementById('exc-desc').value,auto_approve:document.getElementById('exc-auto').checked};
 const exp=parseInt(document.getElementById('exc-expires').value);if(exp>0)d.expires_at=Date.now()/1000+exp*3600;
-await api('/exceptions','POST',{headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});closeModal();loadExceptions()}
+await api('/exceptions','POST',d);closeModal();loadExceptions()}
 
 async function addStagingSig(){const d={signature_id:document.getElementById('sig-id').value,staging_duration_days:parseInt(document.getElementById('sig-days').value)};
-await api('/signatures/staging','POST',{headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});closeModal();loadSignatures()}
+await api('/signatures/staging','POST',d);closeModal();loadSignatures()}
 
-async function addTrustedIP(){await api('/trusted-ips','POST',{headers:{'Content-Type':'application/json'},body:JSON.stringify({ip:document.getElementById('tip-ip').value,description:document.getElementById('tip-desc').value})});closeModal();loadIPs()}
+async function addTrustedIP(){await api('/trusted-ips','POST',{ip:document.getElementById('tip-ip').value,description:document.getElementById('tip-desc').value});closeModal();loadIPs()}
 
- async function addDisallowedIP(){await api('/disallowed-ips','POST',{headers:{'Content-Type':'application/json'},body:JSON.stringify({ip:document.getElementById('dip-ip').value,description:document.getElementById('dip-desc').value})});closeModal();loadIPs()}
+ async function addDisallowedIP(){await api('/disallowed-ips','POST',{ip:document.getElementById('dip-ip').value,description:document.getElementById('dip-desc').value});closeModal();loadIPs()}
 
 async function loadDiscover(){
 try{
@@ -378,11 +380,9 @@ async function scrapeRoutes(){
   document.getElementById('disc-status').innerHTML='⏳ Scraping routes from /home/kali/pfe/...';
   try{
     const d=await api('/route-registry/scrape','POST');
-    let msg=`✅ Scraped! ${d.stats?.total_routes||0} routes across ${Object.keys(d.stats?.by_project||{}).length} projects.
-`;
-    msg+=Object.entries(d.stats?.by_project||{}).map(([k,v])=>`  • ${k}: ${v} routes`).join('
-');
-    document.getElementById('disc-status').innerHTML=msg;
+    let msg=`✅ Scraped! ${d.stats?.total_routes||0} routes across ${Object.keys(d.stats?.by_project||{}).length} projects.\n`;
+    msg+=Object.entries(d.stats?.by_project||{}).map(([k,v])=>`  • ${k}: ${v} routes`).join('\n');
+    document.getElementById('disc-status').innerHTML=msg.replace(/\n/g,'<br>');
     loadDiscover();
   }catch(e){document.getElementById('disc-status').innerHTML='❌ Error: '+e.message;}
 }
@@ -391,11 +391,9 @@ async function populateFP(){
   document.getElementById('disc-status').innerHTML='⏳ Creating FP exceptions...';
   try{
     const d=await api('/route-registry/populate-fp','POST');
-    let msg=`✅ Created FP exceptions! ${d.stats?.fp_exceptions||0} exceptions for ${d.stats?.total_routes||0} routes.
-`;
-    msg+=Object.entries(d.stats?.by_project||{}).map(([k,v])=>`  • ${k}: ${v} routes`).join('
-');
-    document.getElementById('disc-status').innerHTML=msg;
+    let msg=`✅ Created FP exceptions! ${d.stats?.fp_exceptions||0} exceptions for ${d.stats?.total_routes||0} routes.\n`;
+    msg+=Object.entries(d.stats?.by_project||{}).map(([k,v])=>`  • ${k}: ${v} routes`).join('\n');
+    document.getElementById('disc-status').innerHTML=msg.replace(/\n/g,'<br>');
     loadDiscover();
   }catch(e){document.getElementById('disc-status').innerHTML='❌ Error: '+e.message;}
 }
@@ -405,31 +403,34 @@ async function scrapeAndApply(){
   try{
     const d=await api('/route-registry/scrape-and-apply','POST');
     if(!d.ok){document.getElementById('disc-status').innerHTML='❌ Failed: '+JSON.stringify(d);return;}
-    let msg=`✅ One-Click Auto-Discovery Complete!
-
-`;
-    d.steps.forEach(s=>{msg+=s.ok?`  ✅ ${s.step}
-`:`  ❌ ${s.step}: ${s.error}
-`;});
-    msg+=`
-📊 Stats:
-`;
-    msg+=`  Routes: ${d.stats?.total_routes||0}
-`;
-    msg+=`  Projects: ${Object.keys(d.stats?.by_project||{}).length}
-`;
-    msg+=`  FP Exceptions: ${d.stats?.fp_exceptions||0}
-`;
-    msg+=Object.entries(d.stats?.by_project||{}).map(([k,v])=>`  • ${k}: ${v} routes`).join('
-');
-    document.getElementById('disc-status').innerHTML=msg;
+    let msg=`✅ One-Click Auto-Discovery Complete!\n\n`;
+    d.steps.forEach(s=>{msg+=s.ok?`  ✅ ${s.step}\n`:`  ❌ ${s.step}: ${s.error}\n`;});
+    msg+=`\n📊 Stats:\n`;
+    msg+=`  Routes: ${d.stats?.total_routes||0}\n`;
+    msg+=`  Projects: ${Object.keys(d.stats?.by_project||{}).length}\n`;
+    msg+=`  FP Exceptions: ${d.stats?.fp_exceptions||0}\n`;
+    msg+=Object.entries(d.stats?.by_project||{}).map(([k,v])=>`  • ${k}: ${v} routes`).join('\n');
+    document.getElementById('disc-status').innerHTML=msg.replace(/\n/g,'<br>');
     loadDiscover();
   }catch(e){document.getElementById('disc-status').innerHTML='❌ Error: '+e.message;}
-}loadDiscover()}
+}
 
  function loadTab(t){const loaders={policy:loadPolicy,signatures:loadSignatures,exceptions:loadExceptions,violations:loadViolations,blocking:loadBlocking,ips:loadIPs,learning:loadLearning,autotune:loadAutoTune,discover:loadDiscover,export:loadVersions};if(loaders[t])loaders[t]()}
  function loadAll(){['policy','signatures','exceptions','violations','blocking','ips','learning','autotune','discover','export'].forEach(t=>loadTab(t))}
 document.addEventListener('DOMContentLoaded',()=>{loadPolicy();setInterval(()=>{const a=document.querySelector('.tab-content.active');if(a)loadTab(a.id.replace('tab-',''))},30000)});
+</script>
+<!-- v8.2 FIX: API key NEVER embedded in HTML. Prompt once, stored in sessionStorage. -->
+<script>
+(function(){
+  var k = sessionStorage.getItem('beewaf_fp_api_key');
+  if(!k){
+    k = window.prompt('BeeWAF FP Dashboard — enter API key (X-FP-API-Key):','');
+    if(k){ sessionStorage.setItem('beewaf_fp_api_key', k); }
+  }
+  window.BEEWAF_FP_API_KEY = k || '';
+  // Helper: clear stored key (e.g. on 401/403)
+  window.beewafResetKey = function(){ sessionStorage.removeItem('beewaf_fp_api_key'); location.reload(); };
+})();
 </script>
 </body>
 </html>"""
@@ -439,9 +440,41 @@ document.addEventListener('DOMContentLoaded',()=>{loadPolicy();setInterval(()=>{
 # REST API ENDPOINTS
 # ============================================================================
 
+# FIX CRITIQUE v8.1: API Key authentication for all write/delete endpoints
+# The FP Dashboard allows modifying security policy (exceptions, trusted IPs,
+# blocking settings, etc.) — must be protected from unauthorized access.
+import os
+import secrets
+from fastapi import Depends, HTTPException
+from fastapi.security import APIKeyHeader, APIKeyQuery
+
+_FP_API_KEY = os.environ.get("BEEWAF_API_KEY", "changeme-default-key-not-secure")
+_fp_api_key_header = APIKeyHeader(name="X-FP-API-Key", auto_error=False)
+_fp_api_key_query = APIKeyQuery(name="fp_api_key", auto_error=False)
+
+
+async def verify_fp_api_key(
+    header_key: str = Depends(_fp_api_key_header),
+    query_key: str = Depends(_fp_api_key_query),
+) -> str:
+    """Verify API key for FP Dashboard write operations.
+    Accepts key via X-FP-API-Key header or ?fp_api_key= query param.
+    """
+    api_key = header_key or query_key
+    if not api_key:
+        raise HTTPException(status_code=401, detail="Missing FP API Key")
+    if not secrets.compare_digest(api_key, _FP_API_KEY):
+        raise HTTPException(status_code=403, detail="Invalid FP API Key")
+    return api_key
+
+
+# Read-only endpoints don't require auth (dashboard display)
+# Write/delete endpoints require auth via verify_fp_api_key dependency
+
 
 @router.get("/", response_class=HTMLResponse)
 async def dashboard_page():
+    # v8.2 FIX: API key NEVER injected in HTML. Frontend prompts user.
     return DASHBOARD_HTML
 
 
@@ -449,21 +482,21 @@ async def dashboard_page():
 
 
 @router.get("/api/policy")
-async def api_get_policy():
+async def api_get_policy(_api_key: str = Depends(verify_fp_api_key)):
     mgr = fp_manager.get_manager()
     with mgr._lock:
         return mgr.get_policy_summary()
 
 
 @router.put("/api/policy/mode")
-async def api_set_policy_mode(request: Request):
+async def api_set_policy_mode(request: Request, _api_key: str = Depends(verify_fp_api_key)):
     data = await request.json()
     mode = data.get("mode", "blocking")
     return fp_manager.get_manager().set_enforcement_mode(mode)
 
 
 @router.get("/api/violation-stats")
-async def api_violation_stats():
+async def api_violation_stats(_api_key: str = Depends(verify_fp_api_key)):
     return fp_manager.get_manager().get_violation_stats()
 
 
@@ -472,7 +505,8 @@ async def api_violation_stats():
 
 @router.get("/api/signatures")
 async def api_list_signatures(
-    mode: Optional[str] = None, category: Optional[str] = None, limit: int = 100
+    mode: Optional[str] = None, category: Optional[str] = None, limit: int = 100,
+    _api_key: str = Depends(verify_fp_api_key),
 ):
     return fp_manager.get_manager().list_signatures(
         mode=mode, category=category, limit=limit
@@ -480,7 +514,7 @@ async def api_list_signatures(
 
 
 @router.post("/api/signatures/staging")
-async def api_add_staging_signature(request: Request):
+async def api_add_staging_signature(request: Request, _api_key: str = Depends(verify_fp_api_key)):
     data = await request.json()
     sig = fp_manager.get_manager().register_signature(
         signature_id=data.get("signature_id", ""),
@@ -492,7 +526,7 @@ async def api_add_staging_signature(request: Request):
 
 
 @router.put("/api/signatures/{signature_id}/mode")
-async def api_set_signature_mode(signature_id: str, request: Request):
+async def api_set_signature_mode(signature_id: str, request: Request, _api_key: str = Depends(verify_fp_api_key)):
     data = await request.json()
     sig = fp_manager.get_manager().set_signature_mode(
         signature_id, data.get("mode", "enabled")
@@ -507,7 +541,8 @@ async def api_set_signature_mode(signature_id: str, request: Request):
 
 @router.get("/api/exceptions")
 async def api_list_exceptions(
-    status: Optional[str] = None, scope_type: Optional[str] = None
+    status: Optional[str] = None, scope_type: Optional[str] = None,
+    _api_key: str = Depends(verify_fp_api_key),
 ):
     return fp_manager.get_manager().list_exceptions(
         status=status, scope_type=scope_type
@@ -515,7 +550,7 @@ async def api_list_exceptions(
 
 
 @router.post("/api/exceptions")
-async def api_create_exception(request: Request):
+async def api_create_exception(request: Request, _api_key: str = Depends(verify_fp_api_key)):
     data = await request.json()
     exc = fp_manager.get_manager().create_exception(
         name=data.get("name", ""),
@@ -533,7 +568,7 @@ async def api_create_exception(request: Request):
 
 
 @router.post("/api/exceptions/{exc_id}/approve")
-async def api_approve_exception(exc_id: str):
+async def api_approve_exception(exc_id: str, _api_key: str = Depends(verify_fp_api_key)):
     exc = fp_manager.get_manager().approve_exception(exc_id)
     if not exc:
         return JSONResponse(status_code=404, content={"error": "not found"})
@@ -541,7 +576,7 @@ async def api_approve_exception(exc_id: str):
 
 
 @router.post("/api/exceptions/{exc_id}/reject")
-async def api_reject_exception(exc_id: str):
+async def api_reject_exception(exc_id: str, _api_key: str = Depends(verify_fp_api_key)):
     exc = fp_manager.get_manager().reject_exception(exc_id)
     if not exc:
         return JSONResponse(status_code=404, content={"error": "not found"})
@@ -549,7 +584,7 @@ async def api_reject_exception(exc_id: str):
 
 
 @router.delete("/api/exceptions/{exc_id}")
-async def api_delete_exception(exc_id: str):
+async def api_delete_exception(exc_id: str, _api_key: str = Depends(verify_fp_api_key)):
     ok = fp_manager.get_manager().delete_exception(exc_id)
     if not ok:
         return JSONResponse(status_code=404, content={"error": "not found"})
@@ -565,6 +600,7 @@ async def api_list_violations(
     reason: Optional[str] = None,
     violation_type: Optional[str] = None,
     feedback: Optional[str] = None,
+    _api_key: str = Depends(verify_fp_api_key),
 ):
     return fp_manager.get_manager().list_violations(
         limit=limit,
@@ -574,32 +610,49 @@ async def api_list_violations(
     )
 
 
+def _record_feedback_metric(feedback: str, reason: str) -> None:
+    """v8.2: Increment Prometheus FP/Attack counters."""
+    try:
+        from app import main as _m
+        if feedback == fp_manager.FEEDBACK_FP:
+            _m.FP_TOTAL.labels(reason=reason or "unknown").inc()
+        elif feedback == fp_manager.FEEDBACK_ATTACK:
+            _m.ATTACK_CONFIRMED_TOTAL.labels(reason=reason or "unknown").inc()
+    except Exception:
+        pass
+
+
 @router.post("/api/violations/{vio_id}/feedback")
-async def api_violation_feedback(vio_id: str, request: Request):
+async def api_violation_feedback(vio_id: str, request: Request, _api_key: str = Depends(verify_fp_api_key)):
     data = await request.json()
+    feedback = data.get("feedback", "undecided")
     v = fp_manager.get_manager().submit_feedback(
         violation_id=vio_id,
-        feedback=data.get("feedback", "undecided"),
+        feedback=feedback,
         feedback_by=data.get("feedback_by", "dashboard"),
         notes=data.get("notes", ""),
     )
     if not v:
         return JSONResponse(status_code=404, content={"error": "not found"})
+    _record_feedback_metric(feedback, v.reason)
     return {"ok": True}
 
 
 @router.post("/api/feedback")
-async def api_submit_feedback_by_reason(request: Request):
+async def api_submit_feedback_by_reason(request: Request, _api_key: str = Depends(verify_fp_api_key)):
     data = await request.json()
+    feedback = data.get("feedback_type", "false_positive")
+    reason = data.get("reason", "")
     result = fp_manager.get_manager().submit_feedback_by_reason(
-        reason=data.get("reason", ""),
+        reason=reason,
         client_ip=data.get("client_ip", ""),
         method=data.get("method", ""),
         path=data.get("path", ""),
-        feedback=data.get("feedback_type", "false_positive"),
+        feedback=feedback,
         feedback_by=data.get("feedback_by", "dashboard"),
         notes=data.get("notes", ""),
     )
+    _record_feedback_metric(feedback, reason)
     return {"ok": True, "result": result}
 
 
@@ -607,12 +660,12 @@ async def api_submit_feedback_by_reason(request: Request):
 
 
 @router.get("/api/blocking-settings")
-async def api_get_blocking_settings():
+async def api_get_blocking_settings(_api_key: str = Depends(verify_fp_api_key)):
     return fp_manager.get_manager().get_blocking_settings()
 
 
 @router.put("/api/blocking-settings/{violation_type}")
-async def api_set_blocking_setting(violation_type: str, request: Request):
+async def api_set_blocking_setting(violation_type: str, request: Request, _api_key: str = Depends(verify_fp_api_key)):
     data = await request.json()
     return fp_manager.get_manager().set_blocking_setting(
         violation_type=violation_type,
@@ -626,12 +679,12 @@ async def api_set_blocking_setting(violation_type: str, request: Request):
 
 
 @router.get("/api/trusted-ips")
-async def api_list_trusted_ips():
+async def api_list_trusted_ips(_api_key: str = Depends(verify_fp_api_key)):
     return fp_manager.get_manager().list_trusted_ips()
 
 
 @router.post("/api/trusted-ips")
-async def api_add_trusted_ip(request: Request):
+async def api_add_trusted_ip(request: Request, _api_key: str = Depends(verify_fp_api_key)):
     data = await request.json()
     tip = fp_manager.get_manager().add_trusted_ip(
         ip=data.get("ip", ""),
@@ -641,7 +694,7 @@ async def api_add_trusted_ip(request: Request):
 
 
 @router.delete("/api/trusted-ips/{ip:path}")
-async def api_remove_trusted_ip(ip: str):
+async def api_remove_trusted_ip(ip: str, _api_key: str = Depends(verify_fp_api_key)):
     ok = fp_manager.get_manager().remove_trusted_ip(ip)
     if not ok:
         return JSONResponse(status_code=404, content={"error": "not found"})
@@ -649,12 +702,12 @@ async def api_remove_trusted_ip(ip: str):
 
 
 @router.get("/api/disallowed-ips")
-async def api_list_disallowed_ips():
+async def api_list_disallowed_ips(_api_key: str = Depends(verify_fp_api_key)):
     return fp_manager.get_manager().list_disallowed_ips()
 
 
 @router.post("/api/disallowed-ips")
-async def api_add_disallowed_ip(request: Request):
+async def api_add_disallowed_ip(request: Request, _api_key: str = Depends(verify_fp_api_key)):
     data = await request.json()
     dip = fp_manager.get_manager().add_disallowed_ip(
         ip=data.get("ip", ""),
@@ -664,7 +717,7 @@ async def api_add_disallowed_ip(request: Request):
 
 
 @router.delete("/api/disallowed-ips/{ip:path}")
-async def api_remove_disallowed_ip(ip: str):
+async def api_remove_disallowed_ip(ip: str, _api_key: str = Depends(verify_fp_api_key)):
     with fp_manager.get_manager()._lock:
         if ip in fp_manager.get_manager().policy.disallowed_ips:
             del fp_manager.get_manager().policy.disallowed_ips[ip]
@@ -677,12 +730,12 @@ async def api_remove_disallowed_ip(ip: str):
 
 
 @router.get("/api/learning-suggestions")
-async def api_learning_suggestions():
+async def api_learning_suggestions(_api_key: str = Depends(verify_fp_api_key)):
     return fp_manager.get_manager().get_learning_suggestions()
 
 
 @router.post("/api/learning-suggestions/{entity_key:path}/accept")
-async def api_accept_suggestion(entity_key: str):
+async def api_accept_suggestion(entity_key: str, _api_key: str = Depends(verify_fp_api_key)):
     result = fp_manager.get_manager().accept_learning_suggestion(entity_key)
     if not result:
         return JSONResponse(status_code=404, content={"error": "not found"})
@@ -693,19 +746,19 @@ async def api_accept_suggestion(entity_key: str):
 
 
 @router.get("/api/auto-tune")
-async def api_auto_tune_status():
+async def api_auto_tune_status(_api_key: str = Depends(verify_fp_api_key)):
     return fp_manager.get_manager().get_auto_tuning_status()
 
 
 @router.put("/api/auto-tune/config")
-async def api_update_auto_tune(request: Request):
+async def api_update_auto_tune(request: Request, _api_key: str = Depends(verify_fp_api_key)):
     data = await request.json()
     config = fp_manager.get_manager().update_auto_tuning_config(**data)
     return {"ok": True, "config": asdict(config)}
 
 
 @router.delete("/api/auto-tune/threshold/{reason:path}")
-async def api_remove_threshold(reason: str):
+async def api_remove_threshold(reason: str, _api_key: str = Depends(verify_fp_api_key)):
     mgr = fp_manager.get_manager()
     with mgr._lock:
         if reason in mgr.ml_threshold_overrides:
@@ -719,19 +772,19 @@ async def api_remove_threshold(reason: str):
 
 
 @router.get("/api/policy/export")
-async def api_export_policy():
+async def api_export_policy(_api_key: str = Depends(verify_fp_api_key)):
     return fp_manager.get_manager().export_policy()
 
 
 @router.post("/api/policy/import")
-async def api_import_policy(request: Request):
+async def api_import_policy(request: Request, _api_key: str = Depends(verify_fp_api_key)):
     data = await request.json()
     result = fp_manager.get_manager().import_policy(data, merge=data.get("merge", True))
     return result
 
 
 @router.get("/api/policy/versions")
-async def api_list_versions():
+async def api_list_versions(_api_key: str = Depends(verify_fp_api_key)):
     return fp_manager.get_manager().list_versions()
 
 
@@ -739,12 +792,12 @@ async def api_list_versions():
 
 
 @router.get("/api/auto-discover/stats")
-async def api_auto_discover_stats():
+async def api_auto_discover_stats(_api_key: str = Depends(verify_fp_api_key)):
     return auto_allowlist.get_stats()
 
 
 @router.post("/api/auto-discover/discover")
-async def api_auto_discover(request: Request):
+async def api_auto_discover(request: Request, _api_key: str = Depends(verify_fp_api_key)):
     data = await request.json()
     return auto_allowlist.auto_discover(
         backend_url=data.get("backend_url", ""),
@@ -755,7 +808,7 @@ async def api_auto_discover(request: Request):
 
 
 @router.post("/api/auto-discover/allow")
-async def api_auto_allow(request: Request):
+async def api_auto_allow(request: Request, _api_key: str = Depends(verify_fp_api_key)):
     data = await request.json()
     return auto_allowlist.auto_allow(
         host=data.get("host", ""),
@@ -764,13 +817,13 @@ async def api_auto_allow(request: Request):
 
 
 @router.post("/api/auto-discover/exceptions")
-async def api_auto_exceptions(request: Request):
+async def api_auto_exceptions(request: Request, _api_key: str = Depends(verify_fp_api_key)):
     data = await request.json()
     return auto_allowlist.auto_exceptions(host=data.get("host", ""))
 
 
 @router.post("/api/auto-discover/full-auto")
-async def api_full_auto(request: Request):
+async def api_full_auto(request: Request, _api_key: str = Depends(verify_fp_api_key)):
     data = await request.json()
     return auto_allowlist.full_auto(
         backend_url=data.get("backend_url", ""),
@@ -780,17 +833,17 @@ async def api_full_auto(request: Request):
 
 
 @router.get("/api/auto-discover/discovered")
-async def api_get_discovered(host: Optional[str] = None):
+async def api_get_discovered(host: Optional[str] = None, _api_key: str = Depends(verify_fp_api_key)):
     return auto_allowlist.get_discovered(host=host)
 
 
 @router.get("/api/auto-discover/allowlist")
-async def api_get_allowlist(host: Optional[str] = None):
+async def api_get_allowlist(host: Optional[str] = None, _api_key: str = Depends(verify_fp_api_key)):
     return auto_allowlist.get_allowlist(host=host)
 
 
 @router.delete("/api/auto-discover/allowlist/{host}")
-async def api_clear_host_allowlist(host: str):
+async def api_clear_host_allowlist(host: str, _api_key: str = Depends(verify_fp_api_key)):
     engine = auto_allowlist.get_engine()
     with engine._lock:
         if host in engine.dynamic_allowlist:
@@ -800,7 +853,7 @@ async def api_clear_host_allowlist(host: str):
 
 
 @router.delete("/api/auto-discover/allowlist/{host}/{path:path}")
-async def api_remove_allowlist_entry(host: str, path: str):
+async def api_remove_allowlist_entry(host: str, path: str, _api_key: str = Depends(verify_fp_api_key)):
     removed = auto_allowlist.get_engine().remove_from_allowlist(host, path)
     if not removed:
         return JSONResponse(status_code=404, content={"error": "not found"})
@@ -808,7 +861,7 @@ async def api_remove_allowlist_entry(host: str, path: str):
 
 
 @router.post("/api/auto-discover/learn-from-violations")
-async def api_learn_from_violations():
+async def api_learn_from_violations(_api_key: str = Depends(verify_fp_api_key)):
     return auto_allowlist.get_engine().learn_from_violations()
 
 
@@ -817,7 +870,7 @@ async def api_learn_from_violations():
 # ================================================================
 
 @router.post("/api/route-registry/scrape")
-async def api_route_registry_scrape():
+async def api_route_registry_scrape(_api_key: str = Depends(verify_fp_api_key)):
     """
     Run the route scraper to auto-discover all projects in /home/kali/pfe/
     and generate route_database.json. No code changes needed.
@@ -829,7 +882,7 @@ async def api_route_registry_scrape():
             "scripts", "scrape_backend_routes.py"
         )
         result = subprocess.run(
-            ["python3", scraper_path],
+            [sys.executable, scraper_path],
             capture_output=True, text=True, timeout=60
         )
         # Reload the registry after scraping
@@ -848,7 +901,7 @@ async def api_route_registry_scrape():
 
 
 @router.post("/api/route-registry/populate-fp")
-async def api_route_registry_populate_fp():
+async def api_route_registry_populate_fp(_api_key: str = Depends(verify_fp_api_key)):
     """
     Auto-populate FP Manager with exceptions from scraped routes.
     Creates one exception per project (backend_paths, spa_routes, uploads).
@@ -860,7 +913,7 @@ async def api_route_registry_populate_fp():
             "scripts", "populate_fp_exceptions.py"
         )
         result = subprocess.run(
-            ["python3", populator_path, "--force"],
+            [sys.executable, populator_path, "--force"],
             capture_output=True, text=True, timeout=60
         )
         stats = route_registry.get_registry().get_route_stats()
@@ -877,7 +930,7 @@ async def api_route_registry_populate_fp():
 
 
 @router.post("/api/route-registry/scrape-and-apply")
-async def api_route_registry_scrape_and_apply():
+async def api_route_registry_scrape_and_apply(_api_key: str = Depends(verify_fp_api_key)):
     """
     One-click: Scrape routes + Populate FP exceptions + Reload.
     This is the full auto-discovery pipeline — no code changes needed.
@@ -892,7 +945,7 @@ async def api_route_registry_scrape_and_apply():
             "scripts", "scrape_backend_routes.py"
         )
         result = subprocess.run(
-            ["python3", scraper_path],
+            [sys.executable, scraper_path],
             capture_output=True, text=True, timeout=120
         )
         output["steps"].append({"step": "scrape", "ok": True, "output": result.stdout[-300:]})
@@ -915,7 +968,7 @@ async def api_route_registry_scrape_and_apply():
             "scripts", "populate_fp_exceptions.py"
         )
         result = subprocess.run(
-            ["python3", populator_path, "--force"],
+            [sys.executable, populator_path, "--force"],
             capture_output=True, text=True, timeout=60
         )
         output["steps"].append({"step": "populate_fp", "ok": True, "output": result.stdout[-300:]})
@@ -927,13 +980,13 @@ async def api_route_registry_scrape_and_apply():
     return output
 
 @router.get("/api/route-registry/stats")
-async def api_route_registry_stats():
+async def api_route_registry_stats(_api_key: str = Depends(verify_fp_api_key)):
     """Get RouteRegistry statistics."""
     return route_registry.get_registry().get_route_stats()
 
 
 @router.get("/api/route-registry/routes")
-async def api_route_registry_routes(project: Optional[str] = None, route_type: Optional[str] = None):
+async def api_route_registry_routes(project: Optional[str] = None, route_type: Optional[str] = None, _api_key: str = Depends(verify_fp_api_key)):
     """Get all scraped routes, optionally filtered by project or type."""
     registry = route_registry.get_registry()
     routes = []
@@ -953,7 +1006,7 @@ async def api_route_registry_routes(project: Optional[str] = None, route_type: O
 
 
 @router.get("/api/route-registry/fp-exceptions")
-async def api_route_registry_fp_exceptions():
+async def api_route_registry_fp_exceptions(_api_key: str = Depends(verify_fp_api_key)):
     """Get auto-generated FP exceptions from scraped routes."""
     registry = route_registry.get_registry()
     exceptions = []
@@ -970,7 +1023,7 @@ async def api_route_registry_fp_exceptions():
 
 
 @router.get("/api/route-registry/known-paths")
-async def api_route_registry_known_paths():
+async def api_route_registry_known_paths(_api_key: str = Depends(verify_fp_api_key)):
     """Get all known safe paths from RouteRegistry."""
     return {
         "safe_paths": sorted(route_registry.get_safe_paths()),
@@ -982,7 +1035,7 @@ async def api_route_registry_known_paths():
 
 
 @router.post("/api/route-registry/reload")
-async def api_route_registry_reload():
+async def api_route_registry_reload(_api_key: str = Depends(verify_fp_api_key)):
     """Reload route database from file (after re-scraping)."""
     route_registry.get_registry().reload()
     return {"ok": True, "stats": route_registry.get_registry().get_route_stats()}

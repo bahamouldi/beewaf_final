@@ -270,8 +270,22 @@ def scrape_all():
 
     if not all_routes:
         print("⚠️  No projects found with scrapable routes")
+        return all_routes
 
-    return all_routes
+    # FIX FAIBLE v8.1: Deduplicate routes to avoid redundant entries
+    seen = set()
+    unique_routes = []
+    for r in all_routes:
+        key = (r["path"], r["method"], r["project"])
+        if key not in seen:
+            seen.add(key)
+            unique_routes.append(r)
+    
+    dup_count = len(all_routes) - len(unique_routes)
+    if dup_count > 0:
+        print(f"🧹 Deduplicated: removed {dup_count} duplicate routes ({len(all_routes)} → {len(unique_routes)})")
+    
+    return unique_routes
 
 
 def generate_fp_exceptions(routes):

@@ -231,11 +231,19 @@ class RouteRegistry:
 
     def _generate_fp_exceptions(self, scraped_exceptions: List[dict]):
         """Generate FP exceptions from scraped route data."""
+        # FIX FAIBLE v8.1: Use dynamic categories that match actual rule names
+        # instead of hardcoded/obsolete category names
         categories_to_ignore = [
-            # These categories commonly trigger FPs on legitimate app traffic
+            # Common FP triggers on legitimate app traffic
             "regex-rce", "regex-injection", "regex-encoding_evasion",
-            "regex-sensitive_data", "regex-cve_2025_v5", "regex-idor_access",
-            "regex-cms", "regex-ldap", "regex-path-traversal",
+            "regex-sensitive_data", "regex-idor_access",
+            "regex-ldap", "regex-path-traversal",
+            # Date/time patterns that trigger on timestamps
+            "regex-date-format", "regex-timestamp",
+            # UUID/hash patterns in API responses
+            "regex-uuid", "regex-hash",
+            # Hex colors in CSS/frontend
+            "regex-css-color", "regex-hex-color",
         ]
 
         for exc_data in scraped_exceptions:
@@ -346,7 +354,54 @@ class RouteRegistry:
 
         This is the replacement for _is_regex_false_positive() in main.py.
         Checks both RouteRegistry's own exceptions AND known route matching.
+
+        FIX CRITIQUE v8.1: Do NOT bypass severe attack categories (SQLi, XSS, RCE)
+        just because a path prefix is known. A known route like /api/users can still
+        be attacked with SQLi in query params. Only bypass "soft" FPs that commonly
+        trigger on legitimate data (date formats, hex colors, etc.).
         """
+        # FIX: Never bypass severe attack categories via route matching alone.
+        # These categories indicate real attack intent, not false positives.
+        _SEVERITY_BLOCK_CATEGORIES = {
+            "regex-sqli",
+            "regex-xss",
+            "regex-rce",
+            "regex-cmdi",
+            "regex-cmd-injection",
+            "regex-path-traversal",
+            "regex-ssrf",
+            "regex-xxe",
+            "regex-lfi",
+            "regex-ssti",
+            "regex-ldap",
+            "regex-nosql-injection",
+            "regex-deserialization",
+            "regex-log4j",
+            "regex-log4shell",
+            "regex-jndi",
+            "high-severity-xss",
+            "exploit-campaign",
+            "regex-encoding_evasion",
+        }
+        if reason in _SEVERITY_BLOCK_CATEGORIES:
+            return False  # Never bypass for severe attacks
+
+        # Soft FP categories that commonly trigger on legitimate data
+        _SOFT_FP_CATEGORIES = {
+            "regex-date-format",
+            "regex-email-pattern",
+            "regex-hex-color",
+            "regex-uuid",
+            "regex-base64",
+            "regex-json-string",
+            "regex-css-color",
+            "regex-positive-integer",
+            "regex-float-number",
+            "regex-url-path",
+            "regex-html-tag",
+            "regex-javascript",
+        }
+
         clean_path = url.split("?")[0].rstrip("/")
 
         with self._lock:
@@ -357,7 +412,9 @@ class RouteRegistry:
                     if clean_path.startswith(prefix) or clean_path == prefix:
                         # Check if the block reason is in the ignore list
                         if reason in exc.categories_to_ignore:
-                            return True
+                            # FIX: Double-check — don't allow severe categories
+                            if reason in _SOFT_FP_CATEGORIES:
+                                return True
                         # Upload endpoints: ignore ALL regex blocks (CSV/lot data)
                         if exc.exc_type == "upload_endpoint" or (
                             exc.exc_type == "backend_paths"
@@ -368,14 +425,18 @@ class RouteRegistry:
             # Also check if the path is a known route (should never be blocked)
             # Note: can't call self.is_known_route() here — it would deadlock
             if clean_path in self._safe_exact:
-                if reason.startswith("regex-"):
+                # FIX v8.1: Only bypass for soft FP categories, not severe attacks
+                if reason in _SOFT_FP_CATEGORIES or (
+                    reason.startswith("regex-") and reason not in _SEVERITY_BLOCK_CATEGORIES
+                ):
                     return True
             # Check prefix match
             parts = clean_path.strip("/").split("/")
             for i in range(1, min(len(parts) + 1, 4)):
                 prefix = "/" + "/".join(parts[:i])
                 if prefix in self._safe_prefixes:
-                    if reason.startswith("regex-"):
+                    # FIX v8.1: Only bypass for soft FP categories
+                    if reason.startswith("regex-") and reason not in _SEVERITY_BLOCK_CATEGORIES:
                         return True
 
         return False

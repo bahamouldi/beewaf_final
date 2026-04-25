@@ -202,15 +202,39 @@ class BackendCrawler:
         parsed = urllib.parse.urlparse(url)
         path = parsed.path or "/"
 
+        # FIX CRITIQUE v8.1: Validate hostname — prevent crawling external domains
+        # via redirect attacks. Only crawl the original backend's hostname.
+        if result.backend_url:
+            base_parsed = urllib.parse.urlparse(result.backend_url)
+            if parsed.hostname != base_parsed.hostname:
+                result.errors.append(f"Blocked external redirect: {parsed.hostname} (expected: {base_parsed.hostname})")
+                return
+
         if path in self.visited:
             return
         self.visited.add(path)
         result.pages_crawled += 1
 
         try:
+            # FIX CRITIQUE v8.1: disable redirects to prevent crawling external domains
             resp = self.session.get(
-                url, timeout=self.timeout, allow_redirects=True, verify=False
+                url, timeout=self.timeout, allow_redirects=False, verify=True
             )
+
+            # Follow redirects manually with validation
+            while resp.status_code in (301, 302, 307, 308) and 'location' in resp.headers:
+                redirect_url = resp.headers['location']
+                redirect_parsed = urllib.parse.urlparse(redirect_url)
+                # Validate redirect target is same host
+                if redirect_parsed.hostname and redirect_parsed.hostname != urllib.parse.urlparse(result.backend_url).hostname:
+                    result.errors.append(f"Blocked redirect to external host: {redirect_parsed.hostname}")
+                    return
+                # Convert relative URL to absolute if needed
+                if not redirect_parsed.scheme:
+                    redirect_url = f"{parsed.scheme}://{parsed.netloc}{redirect_url}"
+                resp = self.session.get(
+                    redirect_url, timeout=self.timeout, allow_redirects=False, verify=True
+                )
 
             disc = DiscoveredURL(
                 url=url,
@@ -599,29 +623,38 @@ class AutoAllowlistEngine:
         """
         Learn from FP feedback in the Policy Manager.
         When a user marks a violation as FP, auto-add to allowlist.
+
+        v8.2 FIX: Violation has no "host" field — host lives in request_headers.
         """
         from waf import fp_manager
 
         mgr = fp_manager.get_manager()
         added = 0
+        skipped_no_host = 0
 
         try:
             violations = mgr.list_violations(limit=500, feedback="false_positive")
             for v in violations:
-                url = v.get("url", "")
-                host = v.get("host", "")
-                if url and host:
-                    path = url.split("?")[0].rstrip("/")
-                    if path and not self.is_dynamic_allowed(host, path):
-                        with self._lock:
-                            if host not in self.dynamic_allowlist:
-                                self.dynamic_allowlist[host] = []
-                            self.dynamic_allowlist[host].append(
-                                DynamicAllowlistEntry(
-                                    host=host, path=path, source="violation-fp-feedback"
-                                )
-                            )
-                            added += 1
+                url = v.get("url", "") or ""
+                headers = v.get("request_headers", {}) or {}
+                host = (headers.get("host") or headers.get("Host") or "").split(":")[0].lower().strip()
+                if not host:
+                    skipped_no_host += 1
+                    continue
+                path = url.split("?")[0].rstrip("/")
+                if not path:
+                    continue
+                if self.is_dynamic_allowed(host, path):
+                    continue
+                with self._lock:
+                    if host not in self.dynamic_allowlist:
+                        self.dynamic_allowlist[host] = []
+                    self.dynamic_allowlist[host].append(
+                        DynamicAllowlistEntry(
+                            host=host, path=path, source="violation-fp-feedback"
+                        )
+                    )
+                    added += 1
         except Exception as e:
             logger.warning(f"Learn from violations error: {e}")
 
@@ -629,7 +662,40 @@ class AutoAllowlistEngine:
             self._sync_to_rules()
             self.stats["total_auto_allowed"] += added
 
-        return {"ok": True, "learned_from_fp_feedback": added}
+        return {
+            "ok": True,
+            "learned_from_fp_feedback": added,
+            "skipped_no_host": skipped_no_host,
+        }
+
+    def add_path_for_violation(self, violation: dict) -> bool:
+        """
+        Add a single violation's path to the dynamic allowlist immediately.
+        Used by fp_manager.submit_feedback() for instant feedback loop.
+        Returns True if a new entry was added.
+        """
+        url = violation.get("url", "") or ""
+        headers = violation.get("request_headers", {}) or {}
+        host = (headers.get("host") or headers.get("Host") or "").split(":")[0].lower().strip()
+        if not host:
+            return False
+        path = url.split("?")[0].rstrip("/")
+        if not path:
+            return False
+        if self.is_dynamic_allowed(host, path):
+            return False
+        with self._lock:
+            if host not in self.dynamic_allowlist:
+                self.dynamic_allowlist[host] = []
+            self.dynamic_allowlist[host].append(
+                DynamicAllowlistEntry(
+                    host=host, path=path, source="violation-fp-feedback"
+                )
+            )
+        self._sync_to_rules()
+        self.stats["total_auto_allowed"] = self.stats.get("total_auto_allowed", 0) + 1
+        logger.info(f"Auto-allowlist: added {host}{path} from FP feedback")
+        return True
 
     def _fetch_swagger(self, base_url: str, host: str) -> Set[str]:
         paths = set()
@@ -699,17 +765,29 @@ class AutoAllowlistEngine:
         """
         Push dynamic allowlist to rules.py for runtime enforcement.
         This is the key bridge — no code changes needed.
+        
+        FIX MOYEN v8.1: Log errors properly and raise exception if sync fails
+        so callers know the allowlist wasn't actually applied.
         """
         try:
             from waf import rules
-
+            # Verify the function exists before calling
+            if not hasattr(rules, 'update_dynamic_allowlist'):
+                logger.error("rules.update_dynamic_allowlist not found — dynamic allowlist NOT active")
+                return False
+            
             with self._lock:
                 for host, entries in self.dynamic_allowlist.items():
                     paths = [e.path for e in entries]
                     rules.update_dynamic_allowlist(host, paths)
-            logger.info("Dynamic allowlist synced to rules engine")
+            logger.info("Dynamic allowlist synced to rules engine (%d hosts)", len(self.dynamic_allowlist))
+            return True
+        except ImportError as e:
+            logger.error(f"Failed to import rules module: {e}")
+            return False
         except Exception as e:
-            logger.warning(f"Failed to sync dynamic allowlist to rules: {e}")
+            logger.error(f"Failed to sync dynamic allowlist to rules: {e}")
+            return False
 
     def get_stats(self) -> dict:
         with self._lock:

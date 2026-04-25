@@ -166,6 +166,47 @@ RULES_COUNT = Gauge("beewaf_rules_count", "Number of WAF rules loaded")
 MODEL_LOADED = Gauge(
     "beewaf_model_loaded", "Whether the anomaly detection model is loaded (1=yes, 0=no)"
 )
+# v8.2: FP-management metrics for Grafana
+FP_TOTAL = Counter(
+    "beewaf_fp_total", "Violations marked as false_positive by admin", ["reason"]
+)
+ATTACK_CONFIRMED_TOTAL = Counter(
+    "beewaf_attack_confirmed_total",
+    "Violations marked as confirmed_attack by admin",
+    ["reason"],
+)
+FP_RATE = Gauge("beewaf_fp_rate", "Instant FP rate = FP / (FP + Attack)")
+VIOLATIONS_PENDING = Gauge(
+    "beewaf_violations_pending", "Violations awaiting admin feedback"
+)
+ALLOWLIST_SIZE = Gauge(
+    "beewaf_allowlist_size", "Dynamic allowlist entries (sum across hosts)"
+)
+MODULE_HITS_TOTAL = Counter(
+    "beewaf_module_hits_total", "Hits per WAF module", ["module"]
+)
+
+
+def _refresh_fp_metrics() -> None:
+    """Refresh FP gauges from Policy Manager + auto-allowlist state."""
+    try:
+        from waf import fp_manager as _fpm
+        stats = _fpm.get_manager().get_violation_stats()
+        fps = stats.get("false_positives", 0) or 0
+        attacks = stats.get("confirmed_attacks", 0) or 0
+        undecided = stats.get("undecided", 0) or 0
+        denom = fps + attacks
+        FP_RATE.set((fps / denom) if denom > 0 else 0.0)
+        VIOLATIONS_PENDING.set(undecided)
+    except Exception:
+        pass
+    try:
+        from waf import auto_allowlist as _al
+        s = _al.get_engine().get_stats()
+        ALLOWLIST_SIZE.set(s.get("total_paths_allowed", 0) or 0)
+    except Exception:
+        pass
+
 
 app = FastAPI(
     docs_url=None, redoc_url=None, openapi_url=None, title="BeeWAF", version="7.2"
@@ -2409,6 +2450,7 @@ def health():
 @app.get("/metrics")
 def metrics():
     """Prometheus metrics endpoint"""
+    _refresh_fp_metrics()
     return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
