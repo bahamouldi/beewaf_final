@@ -8,6 +8,7 @@ import time
 import json
 import httpx
 import asyncio
+import functools
 from datetime import datetime
 from pythonjsonlogger.json import JsonFormatter
 from prometheus_client import (
@@ -1580,7 +1581,9 @@ async def waf_middleware(request: Request, call_next):
                 import re as _re_strip
 
                 check_value = _re_strip.sub(r"^https?://", "", header_value)
-            blocked, reason = rules.check_regex_rules("", check_value, {})
+            blocked, reason = await asyncio.get_event_loop().run_in_executor(
+                None, functools.partial(rules.check_regex_rules, "", check_value, {})
+            )
 
             # EXCEPTION: Referer headers naturally contain legitimate app paths.
             # The browser sends Referer automatically on navigation and logout.
@@ -1799,8 +1802,8 @@ async def waf_middleware(request: Request, call_next):
             evasion_info = evasion_detector.detect_evasion(full_path + " " + body_text)
             if evasion_info and evasion_info.get("evasion_detected"):
                 for rep in all_representations:
-                    blocked, reason = rules.check_regex_rules(
-                        rep, "", _headers_for_rules
+                    blocked, reason = await asyncio.get_event_loop().run_in_executor(
+                        None, functools.partial(rules.check_regex_rules, rep, "", _headers_for_rules)
                     )
                     if blocked:
                         evasion_reason = f"evasion-{reason}"
@@ -1869,8 +1872,8 @@ async def waf_middleware(request: Request, call_next):
         except Exception:
             log.debug("Evasion detector error", exc_info=True)
 
-    blocked, reason = rules.check_regex_rules(
-        full_path, body_text, dict(request.headers)
+    blocked, reason = await asyncio.get_event_loop().run_in_executor(
+        None, functools.partial(rules.check_regex_rules, full_path, body_text, dict(request.headers))
     )
     # v7.0: False Positive Filter — skip blocking for known benign patterns
     if blocked and _is_regex_false_positive(reason, full_path, body_text):

@@ -1,0 +1,22 @@
+# =============================================================================
+# BeeWAF — PersistentVolumeClaim for /app/data
+#
+# Stores: FP exceptions, violations, policy, ML dataset (ml_collected.jsonl)
+# Survives pod restarts and rolling updates.
+# Size: 2Gi is sufficient for millions of violations and a large ML dataset.
+# =============================================================================
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: beewaf-data
+  namespace: beewaf
+  labels:
+    app: beewaf
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+  # Remove storageClassName if your cluster has a default StorageClass
+  # storageClassName: standard

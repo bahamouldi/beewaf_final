@@ -119,8 +119,13 @@ spec:
         - name: beewaf-projects
           mountPath: /opt/beewaf-projects
           readOnly: true
+        - name: beewaf-data
+          mountPath: /app/data
       volumes:
       - name: beewaf-projects
         hostPath:
           path: /opt/beewaf-projects
           type: Directory
+      - name: beewaf-data
+        persistentVolumeClaim:
+          claimName: beewaf-data

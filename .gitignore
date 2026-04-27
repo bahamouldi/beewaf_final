@@ -3,6 +3,10 @@ __pycache__/
 *.pkl.backup.*
 .env
 
+# Secrets locaux — ne jamais commiter les vraies clés de prod
+k8s/secrets.local.yaml
+k8s/base/secrets.local.yaml
+
 # IDE local tools
 .kilo/
 .qwen/
