@@ -43,9 +43,12 @@ RUN mkdir -p /app/models && \
 RUN rm -rf /var/lib/apt/lists/* /root/.cache/pip /tmp/*
 
 ENV PYTHONUNBUFFERED=1
-ENV BEEWAF_MODEL_PATH=/app/models/ml_engine.pkl
-ENV BEEWAF_TRAIN_DATA=/app/data/csic_database.csv
-ENV ML_MODE=advanced
+ENV BEEWAF_MODEL_PATH=/app/models/model.pkl
+ENV BEEWAF_ML_ENGINE_PATH=/app/models/ml_engine.pkl
+ENV BEEWAF_TRAIN_DATA=/app/data/train_demo.csv
+ENV BEEWAF_CSIC_DATA=/app/data/csic_database.csv
+ENV BEEWAF_ML_DATASET_PATH=/app/data/ml_collected.jsonl
+ENV BEEWAF_ML_MODE=advanced
 
 EXPOSE 8000
 
