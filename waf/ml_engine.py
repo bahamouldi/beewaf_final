@@ -435,6 +435,9 @@ class BeeWAFMLEngine:
         self._dataset: List[Dict] = []
         self._dataset_lock = threading.Lock()
         self._dataset_max_size: int = 100_000
+        # Auto-save: path set by load_dataset(), saves every _AUTOSAVE_EVERY samples
+        self._autosave_path: str = ""
+        self._AUTOSAVE_EVERY: int = 500
     
     def train(self, X: np.ndarray, y: np.ndarray, 
               test_size: float = 0.2) -> Dict[str, Any]:
@@ -465,28 +468,30 @@ class BeeWAFMLEngine:
         
         results = {}
         
-        # Train Model 1: Isolation Forest
-        log.info("Training Isolation Forest...")
-        self.isolation_forest = IsolationForest(
-            n_estimators=200,
-            contamination=float(np.mean(y)),  # Based on actual attack ratio
-            max_samples='auto',
-            max_features=1.0,
-            bootstrap=False,
-            random_state=42,
-            n_jobs=-1
-        )
-        self.isolation_forest.fit(X_train_scaled)
-        
-        # Evaluate IF
-        if_pred = self.isolation_forest.predict(X_test_scaled)
-        if_pred_binary = np.where(if_pred == -1, 1, 0)  # -1 is anomaly
-        results['isolation_forest'] = {
-            'accuracy': accuracy_score(y_test, if_pred_binary),
-            'precision': precision_score(y_test, if_pred_binary, zero_division=0),
-            'recall': recall_score(y_test, if_pred_binary, zero_division=0),
-            'f1': f1_score(y_test, if_pred_binary, zero_division=0)
-        }
+        # Train Model 1: Isolation Forest (only if weight > 0 — currently disabled)
+        if self.weights.get('isolation_forest', 0) > 0:
+            log.info("Training Isolation Forest...")
+            self.isolation_forest = IsolationForest(
+                n_estimators=200,
+                contamination=float(np.mean(y)),
+                max_samples='auto',
+                max_features=1.0,
+                bootstrap=False,
+                random_state=42,
+                n_jobs=-1
+            )
+            self.isolation_forest.fit(X_train_scaled)
+            if_pred = self.isolation_forest.predict(X_test_scaled)
+            if_pred_binary = np.where(if_pred == -1, 1, 0)
+            results['isolation_forest'] = {
+                'accuracy': accuracy_score(y_test, if_pred_binary),
+                'precision': precision_score(y_test, if_pred_binary, zero_division=0),
+                'recall': recall_score(y_test, if_pred_binary, zero_division=0),
+                'f1': f1_score(y_test, if_pred_binary, zero_division=0)
+            }
+        else:
+            log.info("Isolation Forest skipped (weight=0 — disabled in ensemble)")
+            results['isolation_forest'] = {'note': 'disabled', 'weight': 0}
         
         # Train Model 2: Random Forest
         log.info("Training Random Forest Classifier...")
@@ -632,12 +637,13 @@ class BeeWAFMLEngine:
         
         # Get individual model scores
         model_scores = {}
-        
-        # Isolation Forest
-        if_score = -self.isolation_forest.decision_function(features_scaled)[0]
-        if_normalized = (if_score + 0.5) / 1.0  # Normalize roughly to 0-1
-        if_normalized = max(0, min(1, if_normalized))
-        model_scores['isolation_forest'] = float(if_normalized)
+
+        # Isolation Forest (only if enabled in ensemble weights)
+        if self.isolation_forest is not None and self.weights.get('isolation_forest', 0) > 0:
+            if_score = -self.isolation_forest.decision_function(features_scaled)[0]
+            if_normalized = (if_score + 0.5) / 1.0
+            if_normalized = max(0, min(1, if_normalized))
+            model_scores['isolation_forest'] = float(if_normalized)
         
         # Random Forest
         rf_proba = self.random_forest.predict_proba(features_scaled)[0][1]
@@ -910,11 +916,20 @@ class BeeWAFMLEngine:
                 "reason": reason,
                 "timestamp": time.time(),
             }
+            do_autosave = False
             with self._dataset_lock:
                 self._dataset.append(sample)
                 if len(self._dataset) > self._dataset_max_size:
-                    # Drop oldest 10 % to make room
                     self._dataset = self._dataset[self._dataset_max_size // 10:]
+                # Auto-save every _AUTOSAVE_EVERY samples to survive pod restarts
+                if self._autosave_path and len(self._dataset) % self._AUTOSAVE_EVERY == 0:
+                    do_autosave = True
+            if do_autosave:
+                # Non-blocking: save in a daemon thread to avoid slowing requests
+                t = threading.Thread(
+                    target=self.save_dataset, args=(self._autosave_path,), daemon=True
+                )
+                t.start()
         except Exception as exc:
             log.debug("collect_sample failed: %s", exc)
 
@@ -984,6 +999,7 @@ class BeeWAFMLEngine:
 
     def load_dataset(self, path: str) -> int:
         """Load a previously saved JSONL dataset into memory."""
+        self._autosave_path = path  # remember path for auto-save in collect_sample()
         if not os.path.exists(path):
             return 0
         try:

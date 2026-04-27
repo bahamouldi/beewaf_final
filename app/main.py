@@ -758,10 +758,15 @@ async def waf_middleware(request: Request, call_next):
         ACTIVE_REQUESTS.dec()
         return await call_next(request)
 
-    # v7.0: FP Dashboard — skip WAF scanning on admin dashboard paths
+    # v7.0: FP Dashboard — bypass WAF only for authenticated requests.
+    # Reason: dashboard may POST bodies containing raw attack payloads (ML predict test,
+    # violation inspection). Unauthenticated requests still go through WAF scanning.
     if path.startswith("/fp-dashboard"):
-        ACTIVE_REQUESTS.dec()
-        return await call_next(request)
+        _fp_key = request.headers.get("x-fp-api-key", "") or request.headers.get("X-FP-API-Key", "")
+        if _fp_key and secrets.compare_digest(_fp_key, API_KEY):
+            ACTIVE_REQUESTS.dec()
+            return await call_next(request)
+        # No valid key → fall through to WAF scan (unauthenticated probes get scanned)
 
     # v7.0: F5 ASM Trusted IPs — bypass all WAF checks
     if fp_manager.is_trusted_ip(client):
