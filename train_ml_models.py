@@ -20,11 +20,13 @@ from datetime import datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from waf.ml_engine import (
-    BeeWAFMLEngine, 
-    CSICDataLoader, 
+    BeeWAFMLEngine,
+    CSICDataLoader,
     train_from_csic,
+    train_from_multi,
     load_engine,
-    predict_request
+    predict_request,
+    YangYangDataLoader,
 )
 
 # Configure logging
@@ -63,20 +65,41 @@ def print_results(stats: dict):
     print(f"   • Test samples: {stats['samples_test']:,}")
     print(f"   • Attack ratio: {stats['attack_ratio']*100:.1f}%")
     
-    print(f"\n🤖 Model Performance:")
+    print(f"\n🤖 Model Performance (hold-out test set):")
     print("-"*70)
     print(f"{'Model':<25} {'Accuracy':<12} {'Precision':<12} {'Recall':<12} {'F1':<12}")
     print("-"*70)
-    
+
     models = stats['models']
     for model_name, metrics in models.items():
+        if model_name == 'cross_validation':
+            continue
+        if 'accuracy' not in metrics:
+            print(f"{model_name:<25} {metrics}")
+            continue
         print(f"{model_name:<25} "
               f"{metrics['accuracy']*100:>6.2f}%     "
               f"{metrics['precision']*100:>6.2f}%     "
               f"{metrics['recall']*100:>6.2f}%     "
               f"{metrics['f1']*100:>6.2f}%")
-    
+
     print("-"*70)
+
+    # Cross-validation summary
+    cv = models.get('cross_validation')
+    if cv:
+        print(f"\n📊 5-Fold Stratified Cross-Validation (mean ± std):")
+        print(f"{'Model':<25} {'F1':<20} {'ROC AUC':<20} {'Recall':<20}")
+        print("-"*70)
+        for mname, mmetrics in cv.items():
+            f1 = mmetrics.get('f1', {})
+            auc = mmetrics.get('roc_auc', {})
+            rec = mmetrics.get('recall', {})
+            print(f"{mname:<25} "
+                  f"{f1.get('mean',0)*100:.2f}%±{f1.get('std',0)*100:.2f}%   "
+                  f"{auc.get('mean',0)*100:.2f}%±{auc.get('std',0)*100:.2f}%   "
+                  f"{rec.get('mean',0)*100:.2f}%±{rec.get('std',0)*100:.2f}%")
+        print("-"*70)
     
     # Highlight ensemble (best model)
     ensemble = models['ensemble']
@@ -243,26 +266,48 @@ def main():
                        help='Only run tests (requires trained model)')
     parser.add_argument('--json', '-j', action='store_true',
                        help='Output results as JSON')
-    
+    parser.add_argument('--augment', '-a', action='store_true',
+                       help='Augment with synthetic modern attacks (SSRF, NoSQL, SSTI, Log4Shell, XXE, etc.)')
+    parser.add_argument('--httpparams', '-p',
+                       default=None,
+                       help='Path to HttpParamsDataset CSV (adds SQLi/XSS/CMDI/path-traversal payloads)')
+    parser.add_argument('--yangyang', '-y',
+                       default=None,
+                       help='Path to YangYang web-attack-detection dataset.csv (~162MB, 625K rows)')
+
     args = parser.parse_args()
-    
+
     if args.test_only:
         test_predictions(args.save)
         return
-    
+
     # Check data file exists
     if not os.path.exists(args.data):
         print(f"❌ Data file not found: {args.data}")
         sys.exit(1)
-    
-    print(f"📂 Loading data from: {args.data}")
-    print(f"💾 Will save model to: {args.save}")
+
+    print(f"📂 CSIC dataset:      {args.data}")
+    if args.httpparams:
+        print(f"📂 HttpParams:        {args.httpparams}")
+    if args.yangyang:
+        print(f"📂 YangYang (625K):   {args.yangyang}")
+    print(f"💾 Save model to:     {args.save}")
+    if args.augment:
+        print(f"🧬 Augmentation: ON (synthetic modern attacks)")
     print()
-    
+
     start_time = datetime.now()
-    
-    # Train models
-    stats = train_from_csic(args.data, args.save)
+
+    if args.httpparams or args.yangyang:
+        stats = train_from_multi(
+            args.data,
+            httpparams_path=args.httpparams,
+            yangyang_path=args.yangyang,
+            save_path=args.save,
+            augment=args.augment,
+        )
+    else:
+        stats = train_from_csic(args.data, args.save, augment=args.augment)
     
     elapsed = datetime.now() - start_time
     stats['training_time_seconds'] = elapsed.total_seconds()
