@@ -988,7 +988,8 @@ class BeeWAFMLEngine:
                 # Only triggers when both classes are represented.
                 attacks = sum(s["label"] for s in self._dataset)
                 normals = n - attacks
-                if (n >= 500 and n % 1000 == 0 and attacks >= 50 and normals >= 50
+                if ((n == 500 or (n > 500 and n % 1000 == 0))
+                        and attacks >= 50 and normals >= 50
                         and self._autosave_path and self.is_trained):
                     do_retrain = True
 

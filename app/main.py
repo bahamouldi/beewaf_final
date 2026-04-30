@@ -2007,7 +2007,7 @@ async def waf_middleware(request: Request, call_next):
 
         if ML_MODE == "advanced" and engine.is_trained:
             ml_result = ml_engine.predict_request(
-                full_path, body_text, dict(request.headers)
+                full_path, body_text, dict(request.headers), method
             )
             attack_score = ml_result.get("attack_score", 0)
             attack_reason = f"ml-{ml_result.get('attack_type', 'anomaly')}"
