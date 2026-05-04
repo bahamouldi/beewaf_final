@@ -28,7 +28,12 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from waf import route_registry
 from waf import fp_manager
 
-# Categories that commonly trigger FPs on legitimate app traffic
+# Categories that commonly trigger FPs on legitimate app traffic.
+# NOTE: regex-sqli and regex-xss are deliberately NOT listed here. Bypassing
+# them at scope level would let a real SQLi/XSS through whenever the URL
+# matches a known route. If date/email patterns trigger SQLi rules, fix the
+# rule rather than whitelisting the URL. RouteRegistry already refuses to
+# bypass severe categories at runtime; we keep fp_manager consistent.
 _FP_CATEGORIES = [
     "regex-rce",
     "regex-injection",
@@ -39,8 +44,6 @@ _FP_CATEGORIES = [
     "regex-cms",
     "regex-ldap",
     "regex-path-traversal",
-    "regex-sqli",  # Date patterns like 2026-03-14
-    "regex-xss",  # @ in emails, pipe in params
 ]
 
 # Upload endpoints that need full RCE bypass (CSV/lot data triggers patterns)
@@ -105,31 +108,39 @@ def populate_fp_exceptions(dry_run=False, force=False):
                 prefix = r.path
             prefixes.add(prefix)
 
-        exc_name = f"Auto: {project} API endpoints"
-        exc_desc = (
-            f"All {len(project_routes)} API endpoints from {project} "
+        # FIX BLOCKER B1: PolicyException.matches() treats scope_value as a single
+        # regex pattern, so comma-joining prefixes produced exceptions that never
+        # matched. Create one exception per prefix instead.
+        exc_desc_template = (
+            f"API endpoint prefix from {project} "
             f"(auto-generated from source code scraping)"
         )
 
         if dry_run:
-            print(f"  [DRY RUN] Would create: {exc_name}")
-            print(f"    Prefixes: {sorted(prefixes)[:5]}...")
-            exceptions_created += 1
+            for prefix in sorted(prefixes):
+                exc_name = f"Auto: {project} API {prefix}"
+                print(f"  [DRY RUN] Would create: {exc_name}")
+                exceptions_created += 1
             continue
 
-        manager.create_exception(
-            name=exc_name,
-            scope_type=fp_manager.SCOPE_URL_WILDCARD,
-            scope_value=",".join(sorted(prefixes)),
-            signature_filter=_FP_CATEGORIES,
-            description=exc_desc,
-            created_by="route_scraper",
-            auto_approve=True,
-            source="route_scraper",
-            learning_score=1.0,
-        )
-        exceptions_created += 1
-        print(f"  ✅ Created: {exc_name} ({len(prefixes)} prefixes, {len(project_routes)} routes)")
+        for prefix in sorted(prefixes):
+            exc_name = f"Auto: {project} API {prefix}"
+            # Match the prefix and anything below it: "/api/users" and "/api/users/123"
+            # PolicyException SCOPE_URL_WILDCARD anchors with ^...$, so we add /.* explicitly.
+            scope_value = prefix.rstrip("/") + "*"
+            manager.create_exception(
+                name=exc_name,
+                scope_type=fp_manager.SCOPE_URL_WILDCARD,
+                scope_value=scope_value,
+                signature_filter=_FP_CATEGORIES,
+                description=exc_desc_template,
+                created_by="route_scraper",
+                auto_approve=True,
+                source="route_scraper",
+                learning_score=1.0,
+            )
+            exceptions_created += 1
+        print(f"  ✅ Created {len(prefixes)} exceptions for {project} ({len(project_routes)} routes covered)")
 
     # ── 2. SPA Frontend route exceptions (per project) ──
     # Auto-discover all frontend projects
@@ -156,52 +167,58 @@ def populate_fp_exceptions(dry_run=False, force=False):
                 prefix = r.path
             prefixes.add(prefix)
 
-        exc_name = f"Auto: {project} SPA routes"
-        exc_desc = (
-            f"All {len(project_routes)} Angular SPA routes from {project} "
+        exc_desc_template = (
+            f"Angular SPA route prefix from {project} "
             f"(auto-generated from source code scraping)"
         )
 
         if dry_run:
-            print(f"  [DRY RUN] Would create: {exc_name}")
-            print(f"    Prefixes: {sorted(prefixes)[:5]}...")
-            exceptions_created += 1
+            for prefix in sorted(prefixes):
+                exc_name = f"Auto: {project} SPA {prefix}"
+                print(f"  [DRY RUN] Would create: {exc_name}")
+                exceptions_created += 1
             continue
 
-        manager.create_exception(
-            name=exc_name,
-            scope_type=fp_manager.SCOPE_URL_WILDCARD,
-            scope_value=",".join(sorted(prefixes)),
-            signature_filter=_FP_CATEGORIES,
-            description=exc_desc,
-            created_by="route_scraper",
-            auto_approve=True,
-            source="route_scraper",
-            learning_score=1.0,
-        )
-        exceptions_created += 1
-        print(f"  ✅ Created: {exc_name} ({len(prefixes)} prefixes, {len(project_routes)} routes)")
-
-    # ── 3. Upload endpoint special exception ──
-    upload_endpoints = registry.get_upload_endpoints()
-    if upload_endpoints:
-        exc_name = "Auto: Upload endpoints (CSV/lot data)"
-        exc_desc = (
-            f"Upload endpoints that accept CSV/lot analysis data. "
-            f"These endpoints naturally contain patterns that look like injections "
-            f"(chemical formulas, lot names, etc.). "
-            f"Endpoints: {', '.join(sorted(upload_endpoints))}"
-        )
-
-        if dry_run:
-            print(f"  [DRY RUN] Would create: {exc_name}")
-            exceptions_created += 1
-        else:
+        for prefix in sorted(prefixes):
+            exc_name = f"Auto: {project} SPA {prefix}"
+            scope_value = prefix.rstrip("/") + "*"
             manager.create_exception(
                 name=exc_name,
                 scope_type=fp_manager.SCOPE_URL_WILDCARD,
-                scope_value=",".join(sorted(upload_endpoints)),
-                signature_filter=_FP_CATEGORIES + ["regex-cmdi"],  # Extra: command injection
+                scope_value=scope_value,
+                signature_filter=_FP_CATEGORIES,
+                description=exc_desc_template,
+                created_by="route_scraper",
+                auto_approve=True,
+                source="route_scraper",
+                learning_score=1.0,
+            )
+            exceptions_created += 1
+        print(f"  ✅ Created {len(prefixes)} SPA exceptions for {project} ({len(project_routes)} routes covered)")
+
+    # ── 3. Upload endpoint special exceptions (one per endpoint) ──
+    # Note: regex-cmdi is intentionally NOT bypassed here either. CSV/lot data
+    # should not contain shell metacharacters; if it does, the regex needs
+    # tightening, not the URL whitelisted.
+    upload_endpoints = registry.get_upload_endpoints()
+    if upload_endpoints:
+        for endpoint in sorted(upload_endpoints):
+            exc_name = f"Auto: Upload endpoint {endpoint}"
+            exc_desc = (
+                f"Upload endpoint accepting CSV/lot analysis data. "
+                f"Naturally contains patterns that look like injections "
+                f"(chemical formulas, lot names, etc.)."
+            )
+            if dry_run:
+                print(f"  [DRY RUN] Would create: {exc_name}")
+                exceptions_created += 1
+                continue
+            scope_value = endpoint.rstrip("/") + "*"
+            manager.create_exception(
+                name=exc_name,
+                scope_type=fp_manager.SCOPE_URL_WILDCARD,
+                scope_value=scope_value,
+                signature_filter=_FP_CATEGORIES,
                 description=exc_desc,
                 created_by="route_scraper",
                 auto_approve=True,
@@ -209,7 +226,7 @@ def populate_fp_exceptions(dry_run=False, force=False):
                 learning_score=1.0,
             )
             exceptions_created += 1
-            print(f"  ✅ Created: {exc_name} ({len(upload_endpoints)} endpoints)")
+        print(f"  ✅ Created {len(upload_endpoints)} upload endpoint exceptions")
 
     # ── Summary ──
     print(f"\n{'='*60}")

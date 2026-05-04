@@ -285,6 +285,25 @@ def startup_event():
     MODEL_LOADED.set(1 if os.path.exists(MODEL_PATH) else 0)
 
 
+@app.on_event("shutdown")
+def shutdown_event():
+    """Flush in-memory state before pod termination (graceful SIGTERM path).
+    Complements the atexit hook in fp_manager: this runs first, while the
+    event loop is still alive."""
+    try:
+        fp_manager.get_manager().force_save()
+        log.info("Shutdown: Policy Manager flushed")
+    except Exception as exc:
+        log.warning("Shutdown: Policy Manager flush failed: %s", exc)
+    try:
+        engine = ml_engine.get_engine()
+        if engine._autosave_path:
+            engine.save_dataset(engine._autosave_path)
+            log.info("Shutdown: ML dataset saved")
+    except Exception as exc:
+        log.warning("Shutdown: ML dataset save failed: %s", exc)
+
+
 # ==================== v8.0: CENTRALIZED FP FILTER ====================
 # Replaces the old hardcoded _is_regex_false_positive() with RouteRegistry.
 # RouteRegistry loads routes from source code scraping → auto-generates FP exceptions.

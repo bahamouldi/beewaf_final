@@ -1464,6 +1464,7 @@ class PolicyManager:
             return "header_injection"
         if "log" in r:
             return "log_injection"
+        if "cve" in r:
             return "cve_exploit"
         if "evas" in r or "encoding" in r:
             return "encoding_evasion"
@@ -1605,7 +1606,27 @@ def get_manager() -> PolicyManager:
     if _manager is None:
         _manager = PolicyManager()
         log.info("Policy Manager initialized (F5 ASM compatible)")
+        _install_shutdown_flush()
     return _manager
+
+
+def _install_shutdown_flush():
+    """Register atexit hook so any in-flight feedback, violation, or exception
+    that hasn't crossed the 30s _schedule_save throttle is forced to disk
+    before the process exits. SIGTERM (K8s rolling update) is intentionally
+    NOT hijacked — uvicorn must handle it for graceful HTTP shutdown.
+    main.py adds a FastAPI shutdown event that calls force_save() too."""
+    import atexit
+
+    def _flush():
+        try:
+            if _manager is not None:
+                _manager.force_save()
+                log.info("Policy Manager: flushed on shutdown (atexit)")
+        except Exception as exc:
+            log.warning("Policy Manager: shutdown flush failed: %s", exc)
+
+    atexit.register(_flush)
 
 
 def check_exception(

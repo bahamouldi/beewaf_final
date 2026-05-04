@@ -592,9 +592,17 @@ class BeeWAFMLEngine:
         self._dataset: List[Dict] = []
         self._dataset_lock = threading.Lock()
         self._dataset_max_size: int = 100_000
-        # Auto-save: path set by load_dataset(), saves every _AUTOSAVE_EVERY samples
+        # Auto-save: dataset path set by load_dataset(), saves every _AUTOSAVE_EVERY samples
         self._autosave_path: str = ""
+        # FIX BLOCKER B2: separate model save path. Without this, _auto_retrain
+        # passed the dataset JSONL path to engine.save() which writes a binary
+        # pickle, then save_dataset() overwrote it back with JSONL — meaning the
+        # newly trained model was never persisted.
+        self._model_save_path: str = ""
         self._AUTOSAVE_EVERY: int = 500
+        # Guard against concurrent auto-retrain runs (1 retrain takes 30-120s)
+        self._retrain_in_progress: bool = False
+        self._retrain_lock = threading.Lock()
 
         # Baseline training features saved after initial train() call.
         # Used by train_from_dataset() to anchor incremental retrains on real traffic
@@ -999,30 +1007,45 @@ class BeeWAFMLEngine:
                 )
                 t.start()
             if do_retrain:
-                # Retrain in background — also saves dataset
-                t = threading.Thread(
-                    target=self._auto_retrain, args=(self._autosave_path,), daemon=True
-                )
-                t.start()
+                # Guard against concurrent retrains (B2 hardening)
+                with self._retrain_lock:
+                    if self._retrain_in_progress:
+                        log.info("Auto-retrain skipped: another retrain is in progress")
+                    else:
+                        self._retrain_in_progress = True
+                        t = threading.Thread(
+                            target=self._auto_retrain, daemon=True
+                        )
+                        t.start()
         except Exception as exc:
             log.debug("collect_sample failed: %s", exc)
 
-    def _auto_retrain(self, save_path: str) -> None:
+    def _auto_retrain(self) -> None:
         """Background retrain triggered automatically after enough new labeled data.
-        Saves both the updated model and the dataset to survive pod restarts."""
+        Saves the model to _model_save_path (PKL) and the dataset to
+        _autosave_path (JSONL). Both paths must be distinct files — see B2."""
         try:
             log.info("Auto-retrain triggered (dataset milestone reached)")
-            result = self.train_from_dataset(save_path)
+            # Train and save model to its dedicated PKL path
+            model_path = self._model_save_path or None
+            result = self.train_from_dataset(model_path)
             if result.get("ok"):
+                f1 = result.get('models', {}).get('ensemble', {}).get('f1', None)
+                f1_str = f"{f1:.4f}" if isinstance(f1, (int, float)) else "?"
                 log.info(
-                    f"Auto-retrain complete — F1={result.get('models', {}).get('ensemble', {}).get('f1', '?'):.4f}, "
-                    f"samples={result.get('samples_total', '?')}"
+                    "Auto-retrain complete — F1=%s, samples=%s, model=%s",
+                    f1_str, result.get("samples_total", "?"), model_path or "(in-memory)"
                 )
-                self.save_dataset(save_path.replace(".pkl", "_dataset.jsonl"))
+                # Persist the dataset snapshot to its own JSONL path
+                if self._autosave_path:
+                    self.save_dataset(self._autosave_path)
             else:
                 log.warning(f"Auto-retrain failed: {result.get('error')}")
         except Exception as exc:
             log.error(f"Auto-retrain error: {exc}")
+        finally:
+            with self._retrain_lock:
+                self._retrain_in_progress = False
 
     def get_dataset_stats(self) -> Dict[str, Any]:
         """Return counts and class distribution of the collected dataset."""
@@ -1180,7 +1203,11 @@ class BeeWAFMLEngine:
             return False
     
     def load(self, path: str) -> bool:
-        """Load all models from disk."""
+        """Load all models from disk. Also remembers `path` as the model save
+        location so auto-retrain can persist updates to the same file (B2)."""
+        # Always remember the path so future auto-retrains can persist back here,
+        # even if the file does not exist yet (cold start scenario).
+        self._model_save_path = path
         if not os.path.exists(path):
             return False
         try:
@@ -1189,7 +1216,7 @@ class BeeWAFMLEngine:
             else:
                 with open(path, 'rb') as f:
                     data = pickle.load(f)
-            
+
             self.scaler = data.get('scaler')
             self.isolation_forest = data.get('isolation_forest')
             self.random_forest = data.get('random_forest')
@@ -1202,7 +1229,7 @@ class BeeWAFMLEngine:
             self.last_trained_at = data.get('last_trained_at', None)
             self._X_baseline = data.get('X_baseline', None)
             self._y_baseline = data.get('y_baseline', None)
-            
+
             log.info(f"Models loaded from {path}")
             return True
         except Exception as e:

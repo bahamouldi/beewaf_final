@@ -1151,33 +1151,54 @@ async def api_learn_from_violations(_api_key: str = Depends(verify_fp_api_key)):
 # v8.0: Route Registry API — Centralized FP Management
 # ================================================================
 
+# FIX BLOCKERS B3+B4: replace blocking subprocess.run in async endpoints with
+# in-process calls executed via asyncio.to_thread. This (a) keeps the FastAPI
+# event loop responsive during scrape/populate, and (b) avoids the race where
+# a child process opens its own PolicyManager and overwrites the parent's
+# /app/data/policy/security_policy.json.
+import asyncio as _asyncio
+import sys as _sys
+
+# Make scripts/ importable in-process
+_SCRIPTS_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"
+)
+if _SCRIPTS_DIR not in _sys.path:
+    _sys.path.insert(0, _SCRIPTS_DIR)
+
+
+def _run_scraper_sync():
+    """Import the scraper and call its main(). Returns the output dict."""
+    import importlib
+    import scrape_backend_routes  # noqa: WPS433
+    importlib.reload(scrape_backend_routes)
+    return scrape_backend_routes.main()
+
+
+def _run_populator_sync(force: bool = True):
+    """Import the populator and call populate_fp_exceptions(). Same-process,
+    so it shares the same PolicyManager singleton as the FastAPI app — no
+    race on security_policy.json."""
+    import importlib
+    import populate_fp_exceptions  # noqa: WPS433
+    importlib.reload(populate_fp_exceptions)
+    return populate_fp_exceptions.populate_fp_exceptions(dry_run=False, force=force)
+
+
 @router.post("/api/route-registry/scrape")
 async def api_route_registry_scrape(_api_key: str = Depends(verify_fp_api_key)):
     """
     Run the route scraper to auto-discover all projects in /home/kali/pfe/
-    and generate route_database.json. No code changes needed.
+    and generate route_database.json. Runs in-process via asyncio.to_thread.
     """
-    import subprocess
     try:
-        scraper_path = os.path.join(
-            os.path.dirname(os.path.dirname(__file__)),
-            "scripts", "scrape_backend_routes.py"
-        )
-        result = subprocess.run(
-            [sys.executable, scraper_path],
-            capture_output=True, text=True, timeout=60
-        )
+        await _asyncio.wait_for(_asyncio.to_thread(_run_scraper_sync), timeout=120)
         # Reload the registry after scraping
         route_registry.get_registry().reload()
         stats = route_registry.get_registry().get_route_stats()
-        return {
-            "ok": True,
-            "stdout": result.stdout[-500:] if result.stdout else "",
-            "stderr": result.stderr[-500:] if result.stderr else "",
-            "stats": stats,
-        }
-    except subprocess.TimeoutExpired:
-        return JSONResponse(status_code=500, content={"error": "Scrape timed out"})
+        return {"ok": True, "stats": stats}
+    except _asyncio.TimeoutError:
+        return JSONResponse(status_code=504, content={"error": "Scrape timed out"})
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": str(e)})
 
@@ -1186,27 +1207,16 @@ async def api_route_registry_scrape(_api_key: str = Depends(verify_fp_api_key)):
 async def api_route_registry_populate_fp(_api_key: str = Depends(verify_fp_api_key)):
     """
     Auto-populate FP Manager with exceptions from scraped routes.
-    Creates one exception per project (backend_paths, spa_routes, uploads).
+    Creates one exception per backend/SPA/upload prefix (B1 fix).
     """
-    import subprocess
     try:
-        populator_path = os.path.join(
-            os.path.dirname(os.path.dirname(__file__)),
-            "scripts", "populate_fp_exceptions.py"
-        )
-        result = subprocess.run(
-            [sys.executable, populator_path, "--force"],
-            capture_output=True, text=True, timeout=60
+        created = await _asyncio.wait_for(
+            _asyncio.to_thread(_run_populator_sync, True), timeout=60
         )
         stats = route_registry.get_registry().get_route_stats()
-        return {
-            "ok": True,
-            "stdout": result.stdout[-500:] if result.stdout else "",
-            "stderr": result.stderr[-500:] if result.stderr else "",
-            "stats": stats,
-        }
-    except subprocess.TimeoutExpired:
-        return JSONResponse(status_code=500, content={"error": "Populate FP timed out"})
+        return {"ok": True, "exceptions_created": created, "stats": stats}
+    except _asyncio.TimeoutError:
+        return JSONResponse(status_code=504, content={"error": "Populate FP timed out"})
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": str(e)})
 
@@ -1214,23 +1224,19 @@ async def api_route_registry_populate_fp(_api_key: str = Depends(verify_fp_api_k
 @router.post("/api/route-registry/scrape-and-apply")
 async def api_route_registry_scrape_and_apply(_api_key: str = Depends(verify_fp_api_key)):
     """
-    One-click: Scrape routes + Populate FP exceptions + Reload.
-    This is the full auto-discovery pipeline — no code changes needed.
+    One-click: Scrape routes + Reload registry + Populate FP exceptions.
+    All steps run in-process (no subprocess) so the event loop stays
+    responsive and the policy singleton is not raced.
     """
-    import subprocess
     output = {"ok": True, "steps": [], "stats": None}
 
-    # Step 1: Scrape
+    # Step 1: Scrape (in-process)
     try:
-        scraper_path = os.path.join(
-            os.path.dirname(os.path.dirname(__file__)),
-            "scripts", "scrape_backend_routes.py"
-        )
-        result = subprocess.run(
-            [sys.executable, scraper_path],
-            capture_output=True, text=True, timeout=120
-        )
-        output["steps"].append({"step": "scrape", "ok": True, "output": result.stdout[-300:]})
+        await _asyncio.wait_for(_asyncio.to_thread(_run_scraper_sync), timeout=120)
+        output["steps"].append({"step": "scrape", "ok": True})
+    except _asyncio.TimeoutError:
+        output["steps"].append({"step": "scrape", "ok": False, "error": "timeout"})
+        return JSONResponse(status_code=504, content=output)
     except Exception as e:
         output["steps"].append({"step": "scrape", "ok": False, "error": str(e)})
         return JSONResponse(status_code=500, content=output)
@@ -1243,17 +1249,15 @@ async def api_route_registry_scrape_and_apply(_api_key: str = Depends(verify_fp_
         output["steps"].append({"step": "reload", "ok": False, "error": str(e)})
         return JSONResponse(status_code=500, content=output)
 
-    # Step 3: Populate FP exceptions
+    # Step 3: Populate FP exceptions (in-process — same PolicyManager singleton)
     try:
-        populator_path = os.path.join(
-            os.path.dirname(os.path.dirname(__file__)),
-            "scripts", "populate_fp_exceptions.py"
+        created = await _asyncio.wait_for(
+            _asyncio.to_thread(_run_populator_sync, True), timeout=60
         )
-        result = subprocess.run(
-            [sys.executable, populator_path, "--force"],
-            capture_output=True, text=True, timeout=60
-        )
-        output["steps"].append({"step": "populate_fp", "ok": True, "output": result.stdout[-300:]})
+        output["steps"].append({"step": "populate_fp", "ok": True, "exceptions_created": created})
+    except _asyncio.TimeoutError:
+        output["steps"].append({"step": "populate_fp", "ok": False, "error": "timeout"})
+        return JSONResponse(status_code=504, content=output)
     except Exception as e:
         output["steps"].append({"step": "populate_fp", "ok": False, "error": str(e)})
         return JSONResponse(status_code=500, content=output)
