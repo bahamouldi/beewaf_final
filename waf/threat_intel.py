@@ -686,6 +686,25 @@ class ThreatIntelEngine:
         if body:
             full_request += f"\n{body}"
 
+        # V-8.7 fix: also build a normalized representation that defeats common
+        # OOB/c2 obfuscations seen in production tests (Burp Collaborator):
+        #  - URL-encoded dots (%2E, %252E) and slashes (%2F, %252F)
+        #  - Defanged URLs ("hxxp://", "[.]", "[dot]", "(dot)", "{.}")
+        # Subsequent C2/callback checks search BOTH the raw and normalized text.
+        try:
+            import urllib.parse as _up
+            normalized = _up.unquote(_up.unquote(full_request))
+            for token, repl in (
+                ("[.]", "."), ("(.)", "."), ("{.}", "."),
+                ("[dot]", "."), ("(dot)", "."), (" dot ", "."),
+                ("hxxp://", "http://"), ("hxxps://", "https://"),
+                ("\\.", "."),
+            ):
+                normalized = normalized.replace(token, repl)
+            full_request_norm = full_request + "\n" + normalized
+        except Exception:
+            full_request_norm = full_request
+
         # === 1. Attack Tool Detection ===
         user_agent = headers.get("user-agent", headers.get("User-Agent", "")).lower()
         for tool, score in KNOWN_ATTACK_TOOLS.items():
@@ -719,9 +738,10 @@ class ThreatIntelEngine:
                     )
                     break
 
-        # === 3. C2/Callback Detection ===
+        # === 3. C2/Callback Detection (against normalized payload — V-8.7) ===
+        _c2_haystack = full_request_norm.lower()
         for domain in KNOWN_C2_DOMAINS:
-            if domain in full_request.lower():
+            if domain in _c2_haystack:
                 threats.append(
                     {
                         "type": "c2-callback",
@@ -732,7 +752,7 @@ class ThreatIntelEngine:
                 break
 
         for pattern in CALLBACK_PATTERNS:
-            if pattern.search(full_request):
+            if pattern.search(full_request_norm):
                 threats.append(
                     {
                         "type": "oob-callback",
