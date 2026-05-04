@@ -56,7 +56,7 @@ SQLI_PATTERNS = [
     r"\bdbms_utility\.exec_ddl\b",  # DBMS_UTILITY.EXEC_DDL
     # === v7.1 Bypass fix patterns ===
     r"\)\s*(?:AND|OR)\s*\(",  # Parenthesized blind: 1)AND(1)=(1
-    r"\d+(?:[eE]\d*|\.\d*)\s*(?:UNION|SELECT)\b",  # Scientific notation: 1e0UNION SELECT
+    r"\b\d+(?:[eE]\d*|\.\d*)?\s+(?:UNION|SELECT)\b",  # Scientific notation OR plain digit: 1 UNION / 1e0 UNION (V-8.6 fix)
     r"\bCASE\s+WHEN\b",  # CASE WHEN blind SQLi
     r"\bIF\s*\(\s*\d+\s*[=<>!]+\s*\d+\s*,",  # IF(1=1,id,name) sort injection
     # === v7.2 Bypass fix patterns ===
