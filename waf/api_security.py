@@ -581,11 +581,20 @@ class APISecurityEngine:
         # === 1. Endpoint Rate Limiting ===
         rate_result = self.rate_limiter.check_rate(path, method, client_ip)
         if not rate_result['allowed']:
+            # Escalate severity to 'high' (= block) when a sensitive POST exceeds
+            # its quota — login/auth/register/payment/transfer brute-force.
+            # Other rate-limit hits stay 'medium' (warn only) to avoid false blocks.
+            path_lower = path.lower()
+            is_sensitive = method == 'POST' and any(
+                k in path_lower for k in (
+                    '/login', '/signin', '/auth', '/authenticate',
+                    '/register', '/signup', '/reset', '/forgot',
+                    '/payment', '/transfer', '/oauth/token', '/token',
+                )
+            )
             issues.append({
                 'type': 'api-rate-limit',
-                # CHANGÉ: severity 'medium' pour rate limit → warn, pas block
-                # Seulement les vrais abus (POST brute force) seront 'high'
-                'severity': 'medium',
+                'severity': 'high' if is_sensitive else 'medium',
                 'message': rate_result['reason'],
             })
 

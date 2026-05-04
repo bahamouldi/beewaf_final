@@ -889,6 +889,45 @@ async def waf_middleware(request: Request, call_next):
     except ValueError:
         content_length = 0
 
+    # ========== BRUTE-FORCE PRE-BLOCK on login endpoints ==========
+    # If this IP has already crossed the credential-stuffing threshold,
+    # short-circuit BEFORE forwarding to the backend.
+    try:
+        _adv_bot_mgr = bot_manager_advanced.get_manager()
+        if method == "POST" and _adv_bot_mgr.credential_detector.is_login_path(path):
+            recent = _adv_bot_mgr.credential_detector.login_attempts.get(client, [])
+            now = time.time()
+            cutoff = now - _adv_bot_mgr.credential_detector.window
+            failures = sum(1 for t, _, s in recent if t > cutoff and not s)
+            if failures >= _adv_bot_mgr.credential_detector.max_failed_per_ip:
+                log.warning(
+                    "Request blocked - brute-force pre-block",
+                    extra={
+                        "event": "blocked",
+                        "client_ip": client,
+                        "method": method,
+                        "path": path,
+                        "reason": "brute-force-blocked",
+                        "failed_count": failures,
+                        "status_code": 429,
+                    },
+                )
+                BLOCKED_TOTAL.labels(reason="brute-force").inc()
+                ACTIVE_REQUESTS.dec()
+                ip_blocklist.record_attack(client)
+                return JSONResponse(
+                    status_code=429,
+                    content={
+                        "blocked": True,
+                        "reason": "brute-force-blocked",
+                        "failed_attempts": failures,
+                        "retry_after": int(_adv_bot_mgr.credential_detector.window),
+                    },
+                    headers={"Retry-After": str(_adv_bot_mgr.credential_detector.window)},
+                )
+    except Exception:
+        log.debug("Brute-force pre-block error", exc_info=True)
+
     ddos_engine = None
     # ========== v5.0: DDoS PROTECTION ==========
     try:
@@ -2443,6 +2482,56 @@ async def waf_middleware(request: Request, call_next):
             )
     except Exception:
         log.debug("Cookie response check error", exc_info=True)
+
+    # ========== BRUTE-FORCE POST-RESPONSE TRACKING ==========
+    # Record login attempts so the credential-stuffing detector
+    # can fire on the NEXT request from this IP (see pre-block above).
+    try:
+        _adv_bot_mgr = bot_manager_advanced.get_manager()
+        if method == "POST" and _adv_bot_mgr.credential_detector.is_login_path(path):
+            username = ""
+            if body_text:
+                bt = body_text[:2000]
+                # JSON {"email":"...","password":"..."} or {"username":"..."}
+                if bt.lstrip().startswith("{"):
+                    try:
+                        import json as _json
+                        parsed = _json.loads(bt)
+                        username = (parsed.get("email") or parsed.get("username")
+                                    or parsed.get("user") or parsed.get("login") or "")
+                    except Exception:
+                        username = ""
+                # x-www-form-urlencoded fallback
+                if not username and ("=" in bt and "&" in bt or "=" in bt):
+                    try:
+                        from urllib.parse import parse_qs as _pqs
+                        form = _pqs(bt)
+                        for k in ("email", "username", "user", "login"):
+                            if k in form and form[k]:
+                                username = form[k][0]
+                                break
+                    except Exception:
+                        pass
+            success = 200 <= response.status_code < 300
+            result = _adv_bot_mgr.credential_detector.record_attempt(
+                client, str(username)[:128], success
+            )
+            if result.get("is_attack"):
+                ip_blocklist.record_attack(client)
+                for alert in result.get("alerts", []):
+                    log.warning(
+                        "Brute-force alert",
+                        extra={
+                            "event": "brute-force-alert",
+                            "client_ip": client,
+                            "path": path,
+                            "alert_type": alert.get("type"),
+                            "severity": alert.get("severity"),
+                            "details": alert.get("details"),
+                        },
+                    )
+    except Exception:
+        log.debug("Login attempt tracking error", exc_info=True)
 
     # Report to threat intel for reputation tracking
     try:

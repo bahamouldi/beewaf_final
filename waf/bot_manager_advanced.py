@@ -532,15 +532,24 @@ class CredentialStuffingDetector:
     LOGIN_PATHS = {
         "/login", "/signin", "/auth", "/authenticate",
         "/api/login", "/api/auth", "/api/v1/auth",
+        "/api/auth/login", "/api/auth/signin", "/api/auth/authenticate",
+        "/api/v1/auth/login", "/api/v1/auth/signin",
+        "/api/v2/auth/login", "/api/users/login", "/api/account/login",
         "/oauth/token", "/token", "/session",
         "/wp-login.php", "/administrator/index.php",
         "/user/login", "/account/login",
     }
 
+    # Suffix patterns matched in addition to exact LOGIN_PATHS — catches
+    # /api/{anything}/login, /api/v3/auth/login, etc.
+    LOGIN_SUFFIXES = ("/login", "/signin", "/authenticate", "/auth/login")
+
     def is_login_path(self, path: str) -> bool:
-        """Check if path is a login endpoint."""
+        """Check if path is a login endpoint (exact set OR known suffix)."""
         path_lower = path.lower().rstrip("/")
-        return path_lower in self.LOGIN_PATHS
+        if path_lower in self.LOGIN_PATHS:
+            return True
+        return any(path_lower.endswith(suffix) for suffix in self.LOGIN_SUFFIXES)
 
     def record_attempt(self, client_ip: str, username: str,
                        success: bool) -> dict:
