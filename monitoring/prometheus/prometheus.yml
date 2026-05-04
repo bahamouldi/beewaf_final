@@ -1,20 +1,8 @@
 global:
-  scrape_interval: 15s
-  evaluation_interval: 15s
+  scrape_interval: 5s
 
 scrape_configs:
-  # BeeWAF via docker-compose-elk (service name = beewaf, container = beewaf_sklearn)
-  - job_name: 'beewaf-elk'
+  - job_name: beewaf
     static_configs:
-      - targets: ['beewaf_sklearn:8000']
+      - targets: [beewaf-mock:8500]
     metrics_path: /metrics
-
-  # BeeWAF standalone container (dev mode)
-  - job_name: 'beewaf-dev'
-    static_configs:
-      - targets: ['beewaf-dev:8000']
-    metrics_path: /metrics
-
-  - job_name: 'prometheus'
-    static_configs:
-      - targets: ['localhost:9090']

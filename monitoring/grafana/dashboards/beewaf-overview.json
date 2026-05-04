@@ -1,455 +1,351 @@
 {
+  "annotations": {
+    "list": [{
+      "builtIn": 1,
+      "datasource": {"type": "grafana", "uid": "-- Grafana --"},
+      "enable": true,
+      "hide": true,
+      "iconColor": "rgba(0, 211, 255, 1)",
+      "name": "Annotations & Alerts",
+      "type": "dashboard"
+    }]
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
   "id": null,
-  "uid": "beewaf-overview",
-  "title": "BeeWAF — Security Overview",
-  "description": "Real-time WAF metrics: traffic, blocks, FP rate, latency, violations",
-  "tags": ["beewaf", "waf", "security"],
-  "timezone": "browser",
-  "schemaVersion": 38,
-  "version": 2,
-  "refresh": "15s",
-  "time": { "from": "now-1h", "to": "now" },
-  "templating": { "list": [] },
-  "annotations": { "list": [] },
+  "links": [],
+  "liveNow": true,
   "panels": [
-
     {
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 0},
+      "id": 100,
+      "panels": [],
+      "title": "📊 Vue d'ensemble — Indicateurs clés",
+      "type": "row"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "blue"}]}, "unit": "short", "decimals": 0}, "overrides": []},
+      "gridPos": {"h": 4, "w": 3, "x": 0, "y": 1},
       "id": 1,
-      "type": "stat",
+      "options": {"colorMode": "value", "graphMode": "area", "justifyMode": "center", "orientation": "auto", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value_and_name"},
+      "targets": [{"expr": "sum(increase(beewaf_requests_total[1h]))", "refId": "A"}],
       "title": "Requêtes (1h)",
-      "description": "Total des requêtes reçues sur la dernière heure",
-      "gridPos": { "x": 0, "y": 0, "w": 4, "h": 4 },
-      "fieldConfig": {
-        "defaults": {
-          "color": { "mode": "thresholds" },
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] },
-          "unit": "short",
-          "decimals": 0
-        }
-      },
-      "options": {
-        "reduceOptions": { "calcs": ["lastNotNull"] },
-        "colorMode": "background", "graphMode": "area", "textMode": "auto",
-        "orientation": "auto"
-      },
-      "targets": [{
-        "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
-        "expr": "sum(increase(beewaf_requests_total[1h]))",
-        "legendFormat": "Total"
-      }]
+      "type": "stat"
     },
-
     {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green"}, {"color": "red", "value": 1}]}, "unit": "short", "decimals": 0}, "overrides": []},
+      "gridPos": {"h": 4, "w": 3, "x": 3, "y": 1},
       "id": 2,
-      "type": "stat",
+      "options": {"colorMode": "value", "graphMode": "area", "justifyMode": "center", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value_and_name"},
+      "targets": [{"expr": "sum(increase(beewaf_blocked_total[1h]))", "refId": "A"}],
       "title": "Bloquées (1h)",
-      "description": "Requêtes bloquées par le WAF sur la dernière heure",
-      "gridPos": { "x": 4, "y": 0, "w": 4, "h": 4 },
-      "fieldConfig": {
-        "defaults": {
-          "color": { "mode": "thresholds" },
-          "thresholds": { "mode": "absolute", "steps": [
-            { "color": "green", "value": null },
-            { "color": "orange", "value": 10 },
-            { "color": "red", "value": 50 }
-          ]},
-          "unit": "short",
-          "decimals": 0
-        }
-      },
-      "options": {
-        "reduceOptions": { "calcs": ["lastNotNull"] },
-        "colorMode": "background", "graphMode": "area", "textMode": "auto"
-      },
-      "targets": [{
-        "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
-        "expr": "sum(increase(beewaf_blocked_total[1h]))",
-        "legendFormat": "Bloquées"
-      }]
+      "type": "stat"
     },
-
     {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}, "max": 100, "min": 0, "thresholds": {"mode": "absolute", "steps": [{"color": "green"}, {"color": "yellow", "value": 5}, {"color": "orange", "value": 15}, {"color": "red", "value": 30}]}, "unit": "percent", "decimals": 2}, "overrides": []},
+      "gridPos": {"h": 4, "w": 3, "x": 6, "y": 1},
       "id": 3,
-      "type": "stat",
+      "options": {"colorMode": "background", "graphMode": "area", "justifyMode": "center", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value_and_name"},
+      "targets": [{"expr": "100 * sum(rate(beewaf_blocked_total[5m])) / clamp_min(sum(rate(beewaf_requests_total[5m])), 1)", "refId": "A"}],
       "title": "Taux de blocage",
-      "description": "% des requêtes bloquées (fenêtre 5min glissante)",
-      "gridPos": { "x": 8, "y": 0, "w": 4, "h": 4 },
-      "fieldConfig": {
-        "defaults": {
-          "color": { "mode": "thresholds" },
-          "thresholds": { "mode": "absolute", "steps": [
-            { "color": "green", "value": null },
-            { "color": "orange", "value": 5 },
-            { "color": "red", "value": 20 }
-          ]},
-          "unit": "percent",
-          "decimals": 1,
-          "min": 0, "max": 100
-        }
-      },
-      "options": {
-        "reduceOptions": { "calcs": ["lastNotNull"] },
-        "colorMode": "background", "graphMode": "none", "textMode": "auto"
-      },
-      "targets": [{
-        "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
-        "expr": "sum(rate(beewaf_blocked_total[5m])) / sum(rate(beewaf_requests_total[5m])) * 100",
-        "legendFormat": "Block Rate"
-      }]
+      "type": "stat"
     },
-
     {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green"}, {"color": "yellow", "value": 50}, {"color": "red", "value": 100}]}, "unit": "short", "decimals": 0}, "overrides": []},
+      "gridPos": {"h": 4, "w": 3, "x": 9, "y": 1},
       "id": 4,
-      "type": "stat",
-      "title": "Taux FP",
-      "description": "Faux positifs / (FP + attaques confirmées)",
-      "gridPos": { "x": 12, "y": 0, "w": 4, "h": 4 },
-      "fieldConfig": {
-        "defaults": {
-          "color": { "mode": "thresholds" },
-          "thresholds": { "mode": "absolute", "steps": [
-            { "color": "green", "value": null },
-            { "color": "yellow", "value": 5 },
-            { "color": "red", "value": 15 }
-          ]},
-          "unit": "percent",
-          "decimals": 1,
-          "min": 0, "max": 100
-        }
-      },
-      "options": {
-        "reduceOptions": { "calcs": ["lastNotNull"] },
-        "colorMode": "background", "graphMode": "none", "textMode": "auto"
-      },
-      "targets": [{
-        "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
-        "expr": "beewaf_fp_rate * 100",
-        "legendFormat": "FP Rate"
-      }]
+      "options": {"colorMode": "value", "graphMode": "area", "justifyMode": "center", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value_and_name"},
+      "targets": [{"expr": "beewaf_active_requests", "refId": "A"}],
+      "title": "Requêtes actives",
+      "type": "stat"
     },
-
     {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "blue"}]}, "unit": "reqps", "decimals": 1}, "overrides": []},
+      "gridPos": {"h": 4, "w": 3, "x": 12, "y": 1},
       "id": 5,
-      "type": "stat",
-      "title": "Violations en attente",
-      "description": "Alertes WAF non traitées par l'analyste",
-      "gridPos": { "x": 16, "y": 0, "w": 4, "h": 4 },
-      "fieldConfig": {
-        "defaults": {
-          "color": { "mode": "thresholds" },
-          "thresholds": { "mode": "absolute", "steps": [
-            { "color": "green", "value": null },
-            { "color": "yellow", "value": 5 },
-            { "color": "red", "value": 20 }
-          ]},
-          "unit": "short",
-          "decimals": 0
-        }
-      },
-      "options": {
-        "reduceOptions": { "calcs": ["lastNotNull"] },
-        "colorMode": "background", "graphMode": "none", "textMode": "auto"
-      },
-      "targets": [{
-        "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
-        "expr": "beewaf_violations_pending",
-        "legendFormat": "Pending"
-      }]
+      "options": {"colorMode": "value", "graphMode": "area", "justifyMode": "center", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value_and_name"},
+      "targets": [{"expr": "sum(rate(beewaf_requests_total[1m]))", "refId": "A"}],
+      "title": "Throughput live",
+      "type": "stat"
     },
-
     {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "blue"}]}, "unit": "s", "decimals": 3}, "overrides": []},
+      "gridPos": {"h": 4, "w": 3, "x": 15, "y": 1},
       "id": 6,
-      "type": "stat",
-      "title": "Règles WAF actives",
-      "description": "Nombre total de patterns de détection compilés",
-      "gridPos": { "x": 20, "y": 0, "w": 4, "h": 4 },
-      "fieldConfig": {
-        "defaults": {
-          "color": { "mode": "thresholds" },
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "purple", "value": null }] },
-          "unit": "short",
-          "decimals": 0
-        }
-      },
-      "options": {
-        "reduceOptions": { "calcs": ["lastNotNull"] },
-        "colorMode": "background", "graphMode": "none", "textMode": "auto"
-      },
-      "targets": [{
-        "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
-        "expr": "beewaf_rules_count",
-        "legendFormat": "Règles"
-      }]
+      "options": {"colorMode": "value", "graphMode": "area", "justifyMode": "center", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value_and_name"},
+      "targets": [{"expr": "histogram_quantile(0.95, sum by (le) (rate(beewaf_request_latency_seconds_bucket[5m])))", "refId": "A"}],
+      "title": "Latence P95",
+      "type": "stat"
     },
-
     {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "blue"}]}, "unit": "short", "decimals": 0}, "overrides": []},
+      "gridPos": {"h": 4, "w": 3, "x": 18, "y": 1},
       "id": 7,
-      "type": "timeseries",
-      "title": "Débit de requêtes (req/s)",
-      "description": "Trafic total, bloqué et passé — fenêtre 1 min",
-      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
-      "fieldConfig": {
-        "defaults": { "unit": "reqps", "color": { "mode": "palette-classic" }, "custom": { "lineWidth": 2, "fillOpacity": 10 } }
-      },
-      "options": {
-        "tooltip": { "mode": "multi", "sort": "desc" },
-        "legend": { "displayMode": "list", "placement": "bottom" }
-      },
-      "targets": [
-        {
-          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
-          "expr": "sum(rate(beewaf_requests_total[1m]))",
-          "legendFormat": "Total"
-        },
-        {
-          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
-          "expr": "sum(rate(beewaf_blocked_total[1m]))",
-          "legendFormat": "Bloquées"
-        },
-        {
-          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
-          "expr": "sum(rate(beewaf_requests_total[1m])) - sum(rate(beewaf_blocked_total[1m]))",
-          "legendFormat": "Passées (légitimes)"
-        }
-      ]
+      "options": {"colorMode": "value", "graphMode": "none", "justifyMode": "center", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value_and_name"},
+      "targets": [{"expr": "beewaf_rules_count", "refId": "A"}],
+      "title": "Règles actives",
+      "type": "stat"
     },
-
     {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}, "mappings": [{"options": {"0": {"color": "red", "text": "❌ OFF"}, "1": {"color": "green", "text": "✓ ML actif"}}, "type": "value"}], "thresholds": {"mode": "absolute", "steps": [{"color": "red"}, {"color": "green", "value": 1}]}, "unit": "short"}, "overrides": []},
+      "gridPos": {"h": 4, "w": 3, "x": 21, "y": 1},
       "id": 8,
-      "type": "timeseries",
-      "title": "Faux Positifs vs Attaques confirmées",
-      "description": "Décisions de l'analyste sécurité dans le temps",
-      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
-      "fieldConfig": {
-        "defaults": { "unit": "short", "color": { "mode": "palette-classic" }, "custom": { "lineWidth": 2, "fillOpacity": 10 } }
-      },
-      "options": {
-        "tooltip": { "mode": "multi", "sort": "desc" },
-        "legend": { "displayMode": "list", "placement": "bottom" }
-      },
-      "targets": [
-        {
-          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
-          "expr": "sum by (reason) (increase(beewaf_fp_total[5m]))",
-          "legendFormat": "FP: {{reason}}"
-        },
-        {
-          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
-          "expr": "sum by (reason) (increase(beewaf_attack_confirmed_total[5m]))",
-          "legendFormat": "Attaque: {{reason}}"
-        }
-      ]
+      "options": {"colorMode": "background", "graphMode": "none", "justifyMode": "center", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value_and_name"},
+      "targets": [{"expr": "beewaf_model_loaded", "refId": "A"}],
+      "title": "Moteur ML",
+      "type": "stat"
     },
-
     {
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 5},
+      "id": 101,
+      "title": "🚦 Trafic & Blocage",
+      "type": "row"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "palette-classic"}, "custom": {"axisLabel": "", "drawStyle": "line", "fillOpacity": 25, "gradientMode": "opacity", "lineInterpolation": "smooth", "lineWidth": 2, "pointSize": 5, "showPoints": "never", "spanNulls": true, "stacking": {"mode": "normal"}}, "unit": "reqps"}, "overrides": [{"matcher": {"id": "byRegexp", "options": "/^4../"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "orange"}}]}, {"matcher": {"id": "byRegexp", "options": "/^5../"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "red"}}]}, {"matcher": {"id": "byRegexp", "options": "/^2../"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "green"}}]}, {"matcher": {"id": "byRegexp", "options": "/^3../"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "blue"}}]}]},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 6},
       "id": 9,
-      "type": "timeseries",
-      "title": "Blocages par type d'attaque (req/s)",
-      "description": "Débit de blocage détaillé par raison de déclenchement",
-      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 8 },
-      "fieldConfig": {
-        "defaults": { "unit": "reqps", "color": { "mode": "palette-classic" }, "custom": { "lineWidth": 2, "fillOpacity": 15 } }
-      },
-      "options": {
-        "tooltip": { "mode": "multi", "sort": "desc" },
-        "legend": { "displayMode": "list", "placement": "bottom" }
-      },
-      "targets": [{
-        "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
-        "expr": "sum by (reason) (rate(beewaf_blocked_total[1m]))",
-        "legendFormat": "{{reason}}"
-      }]
+      "options": {"legend": {"calcs": ["mean", "max"], "displayMode": "table", "placement": "right", "showLegend": true, "sortBy": "Mean", "sortDesc": true}, "tooltip": {"mode": "multi", "sort": "desc"}},
+      "targets": [{"expr": "sum by (status) (rate(beewaf_requests_total[2m]))", "legendFormat": "{{status}}", "refId": "A"}],
+      "title": "Requêtes/sec par status code",
+      "type": "timeseries"
     },
-
     {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "palette-classic"}, "custom": {"axisLabel": "", "drawStyle": "line", "fillOpacity": 30, "gradientMode": "opacity", "lineInterpolation": "smooth", "lineWidth": 2, "pointSize": 5, "showPoints": "never", "stacking": {"mode": "normal"}}, "unit": "reqps"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 6},
       "id": 10,
-      "type": "timeseries",
-      "title": "Latence de traitement WAF (p50 / p95 / p99)",
-      "description": "Temps de traitement ajouté par le WAF — agrégé tous endpoints",
-      "gridPos": { "x": 12, "y": 12, "w": 12, "h": 8 },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ms",
-          "color": { "mode": "palette-classic" },
-          "custom": { "lineWidth": 2 }
-        }
-      },
-      "options": {
-        "tooltip": { "mode": "multi" },
-        "legend": { "displayMode": "list", "placement": "bottom" }
-      },
-      "targets": [
-        {
-          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
-          "expr": "histogram_quantile(0.99, sum by (le) (rate(beewaf_request_latency_seconds_bucket[2m]))) * 1000",
-          "legendFormat": "p99"
-        },
-        {
-          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(beewaf_request_latency_seconds_bucket[2m]))) * 1000",
-          "legendFormat": "p95"
-        },
-        {
-          "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
-          "expr": "histogram_quantile(0.50, sum by (le) (rate(beewaf_request_latency_seconds_bucket[2m]))) * 1000",
-          "legendFormat": "p50"
-        }
-      ]
+      "options": {"legend": {"calcs": ["sum", "mean"], "displayMode": "table", "placement": "right", "showLegend": true, "sortBy": "Sum", "sortDesc": true}, "tooltip": {"mode": "multi", "sort": "desc"}},
+      "targets": [{"expr": "topk(8, sum by (reason) (rate(beewaf_blocked_total[2m])))", "legendFormat": "{{reason}}", "refId": "A"}],
+      "title": "Top 8 raisons de blocage",
+      "type": "timeseries"
     },
-
     {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "palette-classic"}, "mappings": [], "unit": "short"}, "overrides": []},
+      "gridPos": {"h": 9, "w": 8, "x": 0, "y": 14},
       "id": 11,
-      "type": "barchart",
-      "title": "Top endpoints bloqués (24h)",
-      "description": "Les 10 endpoints les plus bloqués par le WAF aujourd'hui",
-      "gridPos": { "x": 0, "y": 20, "w": 12, "h": 8 },
-      "fieldConfig": {
-        "defaults": { "unit": "short", "color": { "mode": "palette-classic" } }
-      },
-      "options": {
-        "barWidth": 0.6,
-        "xTickLabelRotation": -30,
-        "tooltip": { "mode": "single" },
-        "legend": { "displayMode": "list", "placement": "bottom" },
-        "orientation": "horizontal"
-      },
-      "targets": [{
-        "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
-        "expr": "topk(10, sum by (endpoint) (increase(beewaf_requests_total{status=\"403\"}[24h])))",
-        "legendFormat": "{{endpoint}}"
-      }]
+      "options": {"displayLabels": ["percent"], "legend": {"displayMode": "table", "placement": "right", "showLegend": true, "values": ["value", "percent"]}, "pieType": "donut", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "tooltip": {"mode": "single"}},
+      "targets": [{"expr": "sum by (reason) (increase(beewaf_blocked_total[1h]))", "legendFormat": "{{reason}}", "refId": "A"}],
+      "title": "Distribution des blocages (1h)",
+      "type": "piechart"
     },
-
     {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}, "custom": {"align": "auto", "displayMode": "auto", "filterable": true}, "mappings": [], "thresholds": {"mode": "absolute", "steps": [{"color": "green"}, {"color": "orange", "value": 10}, {"color": "red", "value": 50}]}}, "overrides": [{"matcher": {"id": "byName", "options": "Hits/h"}, "properties": [{"id": "custom.displayMode", "value": "gradient-gauge"}, {"id": "max", "value": 200}]}]},
+      "gridPos": {"h": 9, "w": 8, "x": 8, "y": 14},
       "id": 12,
-      "type": "barchart",
-      "title": "Distribution des types d'attaques (24h)",
-      "description": "Répartition des blocages par raison sur 24h",
-      "gridPos": { "x": 12, "y": 20, "w": 12, "h": 8 },
-      "fieldConfig": {
-        "defaults": { "unit": "short", "color": { "mode": "palette-classic" } }
-      },
-      "options": {
-        "barWidth": 0.6,
-        "xTickLabelRotation": -30,
-        "tooltip": { "mode": "single" },
-        "legend": { "displayMode": "list", "placement": "bottom" },
-        "orientation": "horizontal"
-      },
-      "targets": [{
-        "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
-        "expr": "sort_desc(sum by (reason) (increase(beewaf_blocked_total[24h])))",
-        "legendFormat": "{{reason}}"
-      }]
+      "options": {"footer": {"enablePagination": false, "fields": "", "reducer": ["sum"], "show": false}, "showHeader": true, "sortBy": [{"desc": true, "displayName": "Hits/h"}]},
+      "pluginVersion": "10.0.0",
+      "targets": [{"expr": "sort_desc(sum by (reason) (increase(beewaf_blocked_total[1h])))", "format": "table", "instant": true, "refId": "A"}],
+      "title": "Top signatures bloquées (1h)",
+      "transformations": [{"id": "organize", "options": {"excludeByName": {"Time": true, "__name__": true, "instance": true, "job": true}, "indexByName": {"reason": 0, "Value": 1}, "renameByName": {"reason": "Signature", "Value": "Hits/h"}}}],
+      "type": "table"
     },
-
     {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "palette-classic"}, "custom": {"axisLabel": "blocages/min", "drawStyle": "bars", "fillOpacity": 90, "gradientMode": "none", "lineWidth": 0}, "unit": "short"}, "overrides": []},
+      "gridPos": {"h": 9, "w": 8, "x": 16, "y": 14},
       "id": 13,
-      "type": "timeseries",
-      "title": "Latence par endpoint (p95)",
-      "description": "Temps de traitement p95 pour chaque endpoint ciblé",
-      "gridPos": { "x": 0, "y": 28, "w": 12, "h": 8 },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ms",
-          "color": { "mode": "palette-classic" },
-          "custom": { "lineWidth": 2 }
-        }
-      },
-      "options": {
-        "tooltip": { "mode": "multi", "sort": "desc" },
-        "legend": { "displayMode": "list", "placement": "bottom" }
-      },
-      "targets": [{
-        "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
-        "expr": "histogram_quantile(0.95, sum by (le, endpoint) (rate(beewaf_request_latency_seconds_bucket[2m]))) * 1000",
-        "legendFormat": "{{endpoint}}"
-      }]
+      "options": {"legend": {"calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": false}, "tooltip": {"mode": "single"}},
+      "targets": [{"expr": "sum(rate(beewaf_blocked_total[1m])) * 60", "legendFormat": "blocages/min", "refId": "A"}],
+      "title": "Cadence des blocages",
+      "type": "timeseries"
     },
-
     {
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 23},
+      "id": 102,
+      "title": "⚡ Performance & Latence",
+      "type": "row"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "palette-classic"}, "custom": {"axisLabel": "", "drawStyle": "line", "fillOpacity": 10, "gradientMode": "opacity", "lineInterpolation": "smooth", "lineWidth": 2, "showPoints": "never"}, "unit": "s"}, "overrides": [{"matcher": {"id": "byName", "options": "P50"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "green"}}]}, {"matcher": {"id": "byName", "options": "P95"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "yellow"}}]}, {"matcher": {"id": "byName", "options": "P99"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "red"}}]}]},
+      "gridPos": {"h": 9, "w": 12, "x": 0, "y": 24},
       "id": 14,
-      "type": "stat",
-      "title": "Modèle ML",
-      "description": "Indique si le moteur ML est chargé et opérationnel",
-      "gridPos": { "x": 12, "y": 28, "w": 4, "h": 4 },
-      "fieldConfig": {
-        "defaults": {
-          "color": { "mode": "thresholds" },
-          "thresholds": { "mode": "absolute", "steps": [
-            { "color": "red", "value": null },
-            { "color": "green", "value": 1 }
-          ]},
-          "unit": "short",
-          "mappings": [
-            { "type": "value", "options": { "0": { "text": "NON CHARGÉ" }, "1": { "text": "OPÉRATIONNEL" } } }
-          ]
-        }
-      },
-      "options": {
-        "reduceOptions": { "calcs": ["lastNotNull"] },
-        "colorMode": "background", "graphMode": "none", "textMode": "auto"
-      },
-      "targets": [{
-        "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
-        "expr": "beewaf_model_loaded",
-        "legendFormat": "ML"
-      }]
+      "options": {"legend": {"calcs": ["mean", "max"], "displayMode": "table", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"expr": "histogram_quantile(0.50, sum by (le) (rate(beewaf_request_latency_seconds_bucket[5m])))", "legendFormat": "P50", "refId": "A"},
+        {"expr": "histogram_quantile(0.95, sum by (le) (rate(beewaf_request_latency_seconds_bucket[5m])))", "legendFormat": "P95", "refId": "B"},
+        {"expr": "histogram_quantile(0.99, sum by (le) (rate(beewaf_request_latency_seconds_bucket[5m])))", "legendFormat": "P99", "refId": "C"}
+      ],
+      "title": "Latence — P50 / P95 / P99",
+      "type": "timeseries"
     },
-
     {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"custom": {"hideFrom": {"legend": false, "tooltip": false, "viz": false}, "scaleDistribution": {"type": "linear"}}}, "overrides": []},
+      "gridPos": {"h": 9, "w": 12, "x": 12, "y": 24},
       "id": 15,
-      "type": "stat",
-      "title": "Allowlist dynamique",
-      "description": "Chemins auto-ajoutés après validation FP par l'analyste",
-      "gridPos": { "x": 16, "y": 28, "w": 4, "h": 4 },
-      "fieldConfig": {
-        "defaults": {
-          "color": { "mode": "thresholds" },
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "teal", "value": null }] },
-          "unit": "short",
-          "decimals": 0
-        }
-      },
-      "options": {
-        "reduceOptions": { "calcs": ["lastNotNull"] },
-        "colorMode": "background", "graphMode": "area", "textMode": "auto"
-      },
-      "targets": [{
-        "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
-        "expr": "beewaf_allowlist_size",
-        "legendFormat": "Chemins"
-      }]
+      "options": {"calculate": false, "cellGap": 1, "cellValues": {}, "color": {"exponent": 0.5, "fill": "dark-orange", "mode": "scheme", "reverse": false, "scale": "exponential", "scheme": "Spectral", "steps": 64}, "exemplars": {"color": "rgba(255,0,255,0.7)"}, "filterValues": {"le": 1e-9}, "legend": {"show": true}, "rowsFrame": {"layout": "auto"}, "tooltip": {"show": true, "yHistogram": false}, "yAxis": {"axisPlacement": "left", "reverse": false, "unit": "s"}},
+      "pluginVersion": "10.0.0",
+      "targets": [{"expr": "sum by (le) (rate(beewaf_request_latency_seconds_bucket[1m]))", "format": "heatmap", "legendFormat": "{{le}}", "refId": "A"}],
+      "title": "Heatmap de latence",
+      "type": "heatmap"
     },
-
     {
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 33},
+      "id": 103,
+      "title": "🌐 Analyse HTTP — Endpoints, Méthodes, Status",
+      "type": "row"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "palette-classic"}, "mappings": [], "unit": "short"}, "overrides": []},
+      "gridPos": {"h": 9, "w": 8, "x": 0, "y": 34},
       "id": 16,
-      "type": "stat",
-      "title": "Connexions actives",
-      "description": "Requêtes en cours de traitement par le WAF",
-      "gridPos": { "x": 20, "y": 28, "w": 4, "h": 4 },
-      "fieldConfig": {
-        "defaults": {
-          "color": { "mode": "thresholds" },
-          "thresholds": { "mode": "absolute", "steps": [
-            { "color": "green", "value": null },
-            { "color": "yellow", "value": 50 },
-            { "color": "red", "value": 200 }
-          ]},
-          "unit": "short",
-          "decimals": 0
-        }
-      },
-      "options": {
-        "reduceOptions": { "calcs": ["lastNotNull"] },
-        "colorMode": "background", "graphMode": "area", "textMode": "auto"
-      },
-      "targets": [{
-        "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
-        "expr": "beewaf_active_requests",
-        "legendFormat": "Actives"
-      }]
+      "options": {"displayLabels": ["percent", "name"], "legend": {"displayMode": "list", "placement": "right", "showLegend": true}, "pieType": "pie", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "tooltip": {"mode": "single"}},
+      "targets": [{"expr": "sum by (method) (increase(beewaf_requests_total[1h]))", "legendFormat": "{{method}}", "refId": "A"}],
+      "title": "Requêtes par méthode HTTP (1h)",
+      "type": "piechart"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}, "custom": {"align": "auto"}, "mappings": [], "thresholds": {"mode": "absolute", "steps": [{"color": "green"}, {"color": "blue", "value": 100}]}}, "overrides": [{"matcher": {"id": "byName", "options": "Req/h"}, "properties": [{"id": "custom.displayMode", "value": "lcd-gauge"}, {"id": "max", "value": 5000}, {"id": "color", "value": {"mode": "thresholds"}}]}]},
+      "gridPos": {"h": 9, "w": 8, "x": 8, "y": 34},
+      "id": 17,
+      "options": {"footer": {"show": false}, "showHeader": true, "sortBy": [{"desc": true, "displayName": "Req/h"}]},
+      "pluginVersion": "10.0.0",
+      "targets": [{"expr": "sort_desc(topk(15, sum by (endpoint) (increase(beewaf_requests_total[1h]))))", "format": "table", "instant": true, "refId": "A"}],
+      "title": "Top 15 endpoints (1h)",
+      "transformations": [{"id": "organize", "options": {"excludeByName": {"Time": true, "__name__": true, "instance": true, "job": true}, "indexByName": {"endpoint": 0, "Value": 1}, "renameByName": {"endpoint": "Endpoint", "Value": "Req/h"}}}],
+      "type": "table"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "palette-classic"}, "custom": {"axisLabel": "P95 (s)", "drawStyle": "bars", "fillOpacity": 80, "gradientMode": "none", "lineWidth": 0}, "unit": "s"}, "overrides": []},
+      "gridPos": {"h": 9, "w": 8, "x": 16, "y": 34},
+      "id": 18,
+      "options": {"legend": {"calcs": [], "displayMode": "list", "placement": "bottom", "showLegend": false}, "tooltip": {"mode": "single"}},
+      "targets": [{"expr": "topk(8, histogram_quantile(0.95, sum by (le, endpoint) (rate(beewaf_request_latency_seconds_bucket[5m]))))", "legendFormat": "{{endpoint}}", "refId": "A"}],
+      "title": "Latence P95 par endpoint",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 43},
+      "id": 104,
+      "title": "🛡️ Modules WAF — Activité",
+      "type": "row"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}, "custom": {"align": "auto"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green"}, {"color": "blue", "value": 100}]}}, "overrides": [{"matcher": {"id": "byName", "options": "Hits"}, "properties": [{"id": "custom.displayMode", "value": "gradient-gauge"}, {"id": "max", "value": 5000}, {"id": "color", "value": {"mode": "continuous-GrYlRd"}}]}]},
+      "gridPos": {"h": 9, "w": 12, "x": 0, "y": 44},
+      "id": 19,
+      "options": {"footer": {"show": false}, "showHeader": true, "sortBy": [{"desc": true, "displayName": "Hits"}]},
+      "pluginVersion": "10.0.0",
+      "targets": [{"expr": "sort_desc(sum by (module) (increase(beewaf_module_hits_total[1h])))", "format": "table", "instant": true, "refId": "A"}],
+      "title": "Activité par module (1h)",
+      "transformations": [{"id": "organize", "options": {"excludeByName": {"Time": true, "__name__": true, "instance": true, "job": true}, "indexByName": {"module": 0, "Value": 1}, "renameByName": {"module": "Module", "Value": "Hits"}}}],
+      "type": "table"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "palette-classic"}, "custom": {"axisLabel": "", "drawStyle": "line", "fillOpacity": 20, "gradientMode": "opacity", "lineInterpolation": "smooth", "lineWidth": 2, "pointSize": 5, "showPoints": "never", "stacking": {"mode": "normal"}}, "unit": "ops"}, "overrides": []},
+      "gridPos": {"h": 9, "w": 12, "x": 12, "y": 44},
+      "id": 20,
+      "options": {"legend": {"calcs": ["mean"], "displayMode": "table", "placement": "right", "showLegend": true, "sortBy": "Mean", "sortDesc": true}, "tooltip": {"mode": "multi"}},
+      "targets": [{"expr": "topk(10, sum by (module) (rate(beewaf_module_hits_total[2m])))", "legendFormat": "{{module}}", "refId": "A"}],
+      "title": "Top 10 modules WAF (live)",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 53},
+      "id": 105,
+      "title": "🎯 Faux Positifs & Apprentissage",
+      "type": "row"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}, "max": 1, "min": 0, "thresholds": {"mode": "absolute", "steps": [{"color": "green"}, {"color": "yellow", "value": 0.02}, {"color": "orange", "value": 0.05}, {"color": "red", "value": 0.1}]}, "unit": "percentunit", "decimals": 2}, "overrides": []},
+      "gridPos": {"h": 6, "w": 4, "x": 0, "y": 54},
+      "id": 21,
+      "options": {"orientation": "auto", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "showThresholdLabels": true, "showThresholdMarkers": true},
+      "pluginVersion": "10.0.0",
+      "targets": [{"expr": "beewaf_fp_rate", "refId": "A"}],
+      "title": "Taux FP",
+      "type": "gauge"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green"}, {"color": "yellow", "value": 5}, {"color": "red", "value": 20}]}, "unit": "short", "decimals": 0}, "overrides": []},
+      "gridPos": {"h": 6, "w": 4, "x": 4, "y": 54},
+      "id": 22,
+      "options": {"colorMode": "background", "graphMode": "area", "justifyMode": "center", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value_and_name"},
+      "targets": [{"expr": "beewaf_violations_pending", "refId": "A"}],
+      "title": "Violations en attente",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "blue"}]}, "unit": "short", "decimals": 0}, "overrides": []},
+      "gridPos": {"h": 6, "w": 4, "x": 8, "y": 54},
+      "id": 23,
+      "options": {"colorMode": "value", "graphMode": "area", "justifyMode": "center", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "value_and_name"},
+      "targets": [{"expr": "beewaf_allowlist_size", "refId": "A"}],
+      "title": "Allowlist dynamique",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "palette-classic"}, "custom": {"axisLabel": "", "drawStyle": "line", "fillOpacity": 25, "gradientMode": "opacity", "lineInterpolation": "smooth", "lineWidth": 2, "showPoints": "never"}, "unit": "short"}, "overrides": [{"matcher": {"id": "byName", "options": "Faux positifs"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "yellow"}}]}, {"matcher": {"id": "byName", "options": "Attaques confirmées"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "red"}}]}]},
+      "gridPos": {"h": 6, "w": 12, "x": 12, "y": 54},
+      "id": 24,
+      "options": {"legend": {"calcs": ["sum", "mean"], "displayMode": "table", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"expr": "sum(rate(beewaf_fp_total[5m]))", "legendFormat": "Faux positifs", "refId": "A"},
+        {"expr": "sum(rate(beewaf_attack_confirmed_total[5m]))", "legendFormat": "Attaques confirmées", "refId": "B"}
+      ],
+      "title": "Faux positifs vs Attaques confirmées",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "palette-classic"}, "custom": {"axisLabel": "FP/h", "drawStyle": "bars", "fillOpacity": 80, "lineWidth": 0}, "unit": "short"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 60},
+      "id": 25,
+      "options": {"legend": {"calcs": ["sum"], "displayMode": "table", "placement": "right", "showLegend": true}, "tooltip": {"mode": "multi"}},
+      "targets": [{"expr": "topk(10, sum by (reason) (increase(beewaf_fp_total[1h])))", "legendFormat": "{{reason}}", "refId": "A"}],
+      "title": "Top 10 catégories FP (1h)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"color": {"mode": "palette-classic"}, "custom": {"axisLabel": "Confirmées/h", "drawStyle": "bars", "fillOpacity": 80, "lineWidth": 0}, "unit": "short"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 60},
+      "id": 26,
+      "options": {"legend": {"calcs": ["sum"], "displayMode": "table", "placement": "right", "showLegend": true}, "tooltip": {"mode": "multi"}},
+      "targets": [{"expr": "topk(10, sum by (reason) (increase(beewaf_attack_confirmed_total[1h])))", "legendFormat": "{{reason}}", "refId": "A"}],
+      "title": "Top 10 attaques confirmées (1h)",
+      "type": "timeseries"
     }
-
-  ]
+  ],
+  "refresh": "15s",
+  "schemaVersion": 38,
+  "style": "dark",
+  "tags": ["beewaf", "waf", "security", "f5-asm-style"],
+  "templating": {"list": []},
+  "time": {"from": "now-30m", "to": "now"},
+  "timepicker": {"refresh_intervals": ["5s", "10s", "15s", "30s", "1m", "5m"]},
+  "timezone": "browser",
+  "title": "BeeWAF — Security Overview",
+  "uid": "beewaf-overview",
+  "version": 1,
+  "weekStart": ""
 }
