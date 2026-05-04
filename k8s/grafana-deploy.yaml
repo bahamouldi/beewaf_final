@@ -1,0 +1,130 @@
+# =============================================================================
+# Grafana — déployé dans le cluster prod, exposé via path-based ingress
+# Accessible à : https://beewaf.dpc.com.tn/grafana/  (pas de nouveau DNS requis)
+# =============================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-config
+  namespace: monitoring
+data:
+  grafana.ini: |
+    [server]
+    root_url = https://beewaf.dpc.com.tn/grafana/
+    serve_from_sub_path = true
+
+    [auth.anonymous]
+    enabled = false
+
+    [security]
+    admin_user = admin
+    # admin_password set via env from secret
+
+    [users]
+    allow_sign_up = false
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: grafana-admin
+  namespace: monitoring
+type: Opaque
+stringData:
+  # Génère avec : python3 -c "import secrets; print(secrets.token_urlsafe(24))"
+  admin-password: "CHANGE_ME_BEFORE_APPLYING"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: grafana}
+  template:
+    metadata:
+      labels: {app: grafana}
+    spec:
+      containers:
+      - name: grafana
+        image: grafana/grafana:11.2.0
+        ports:
+        - containerPort: 3000
+          name: http
+        env:
+        - name: GF_SECURITY_ADMIN_PASSWORD
+          valueFrom: {secretKeyRef: {name: grafana-admin, key: admin-password}}
+        - name: GF_SERVER_ROOT_URL
+          value: "https://beewaf.dpc.com.tn/grafana/"
+        - name: GF_SERVER_SERVE_FROM_SUB_PATH
+          value: "true"
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/grafana
+        - name: config
+          mountPath: /etc/grafana/grafana.ini
+          subPath: grafana.ini
+        readinessProbe:
+          httpGet: {path: /api/health, port: 3000}
+          initialDelaySeconds: 10
+        resources:
+          requests: {cpu: 100m, memory: 256Mi}
+          limits:   {cpu: 500m, memory: 512Mi}
+      volumes:
+      - name: data
+        persistentVolumeClaim: {claimName: grafana-data}
+      - name: config
+        configMap: {name: grafana-config}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: grafana-data
+  namespace: monitoring
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 2Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  namespace: monitoring
+spec:
+  selector: {app: grafana}
+  ports:
+  - port: 80
+    targetPort: 3000
+    name: http
+---
+# === Ingress qui PARTAGE beewaf.dpc.com.tn avec BeeWAF (path /grafana/) ===
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: grafana-ingress
+  namespace: monitoring
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts: [beewaf.dpc.com.tn]
+    secretName: beewaf-tls-secret
+  rules:
+  - host: beewaf.dpc.com.tn
+    http:
+      paths:
+      - path: /grafana
+        pathType: Prefix
+        backend:
+          service:
+            name: grafana
+            port:
+              number: 80
