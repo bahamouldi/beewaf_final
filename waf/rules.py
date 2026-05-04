@@ -1247,8 +1247,10 @@ def check_regex_rules(
             re.compile(r"\d\)\s*(?:AND|OR)\s*\(\s*(?:\d|SELECT\b)", re.I),
             "sql-injection",
         ),
+        # FIX V-8.6: optional sci-notation/decimal — was missing '?' so plain
+        # "1 UNION SELECT ..." bypassed. Now matches 1, 1.5, 1e5, etc. + UNION.
         (
-            re.compile(r"\d+(?:[eE]\d*|\.\d*)\s*(?:UNION|SELECT)\b", re.I),
+            re.compile(r"\b\d+(?:[eE]\d*|\.\d*)?\s+(?:UNION|SELECT)\b", re.I),
             "sql-injection",
         ),
         (re.compile(r"\bCASE\s+WHEN\b", re.I), "sql-injection"),
@@ -1256,6 +1258,34 @@ def check_regex_rules(
         # === v7.2 Subquery & operator bypasses ===
         (re.compile(r"\(\s*SELECT\b", re.I), "sql-injection"),
         (re.compile(r"\bUNION\s*\(\s*SELECT\b", re.I), "sql-injection"),
+        # === V-8.6 Bypass fixes (production test 2026-05-04) ===
+        # SQLi UNION without leading quote: "1 UNION SELECT password FROM users"
+        (
+            re.compile(r"\bUNION\s+(?:ALL\s+)?SELECT\s+(?:[\w*,\s]+|\*)\s+FROM\b", re.I),
+            "sql-injection",
+        ),
+        # SQLi DROP TABLE: "; DROP TABLE users--"
+        (
+            re.compile(r"\bDROP\s+(?:TABLE|DATABASE|INDEX|VIEW|SCHEMA)\s+\w+", re.I),
+            "sql-injection",
+        ),
+        # CMDi pipe/semicolon to dangerous binaries: "test|cat /etc/passwd", "x;ls -la"
+        (
+            re.compile(
+                r"[|;&]\s*(?:cat|ls|nc|netcat|wget|curl|bash|sh|whoami|id|uname|"
+                r"ps|netstat|ifconfig|kill|pkill|chmod|chown|rm|mv|cp|tail|head|"
+                r"awk|sed|grep|find|locate|which|env|export|sudo|su)\b",
+                re.I,
+            ),
+            "cmd-injection",
+        ),
+        # CMDi sensitive file targets: "/etc/passwd", "/etc/shadow", etc.
+        (
+            re.compile(
+                r"/etc/(?:passwd|shadow|hosts|group|sudoers|crontab|fstab)\b", re.I
+            ),
+            "cmd-injection",
+        ),
     ]
 
     # Malicious header patterns that should ALWAYS be blocked, even on ALLOW_PATHS
