@@ -411,6 +411,7 @@ async def waf_middleware(request: Request, call_next):
             )
     # ========== END SECURE CLIENT IP EXTRACTION ==========
     # Check IP blocklist first (auto-blocked attackers)
+    MODULE_HITS_TOTAL.labels(module="ip-blacklist").inc()
     if ip_blocklist.is_blocked(client):
         log.warning(
             "Blocked IP attempt",
@@ -893,6 +894,7 @@ async def waf_middleware(request: Request, call_next):
     # If this IP has already crossed the credential-stuffing threshold,
     # short-circuit BEFORE forwarding to the backend.
     try:
+        MODULE_HITS_TOTAL.labels(module="brute-force").inc()
         _adv_bot_mgr = bot_manager_advanced.get_manager()
         if method == "POST" and _adv_bot_mgr.credential_detector.is_login_path(path):
             recent = _adv_bot_mgr.credential_detector.login_attempts.get(client, [])
@@ -933,6 +935,7 @@ async def waf_middleware(request: Request, call_next):
     try:
         ddos_engine = ddos_protection.get_engine()
         _ua = request.headers.get("user-agent", "")
+        MODULE_HITS_TOTAL.labels(module="ddos").inc()
         ddos_result = ddos_engine.check_request(
             client,
             path,
@@ -1190,6 +1193,7 @@ async def waf_middleware(request: Request, call_next):
 
     # --- 2. Geo/IP Blocking ---
     try:
+        MODULE_HITS_TOTAL.labels(module="geo-block").inc()
         geo_result = geo_block.check_ip(client)
         if not geo_result.get("allowed", True):
             reason_str = geo_result.get("reason", "geo-blocked")
@@ -1248,6 +1252,7 @@ async def waf_middleware(request: Request, call_next):
     # --- 3b. v5.0 Advanced Bot Manager (JS challenges, credential stuffing, TLS fingerprint) ---
     try:
         adv_bot = bot_manager_advanced.get_manager()
+        MODULE_HITS_TOTAL.labels(module="advanced-bot").inc()
         adv_bot_result = adv_bot.check_request(
             client, headers_dict.get("user-agent", ""), path, method, headers_dict
         )
@@ -1357,6 +1362,7 @@ async def waf_middleware(request: Request, call_next):
 
     # --- 5. Session Protection ---
     try:
+        MODULE_HITS_TOTAL.labels(module="session").inc()
         sess_result = session_protection.check_request(
             path, method, headers_dict, body_text, client, query_string
         )
@@ -1388,6 +1394,7 @@ async def waf_middleware(request: Request, call_next):
 
         # --- 6. API Security ---
     try:
+        MODULE_HITS_TOTAL.labels(module="api-security").inc()
         api_result = api_security.check_request(
             path, method, headers_dict, body_text, client, query_string
         )
@@ -1482,6 +1489,7 @@ async def waf_middleware(request: Request, call_next):
 
     # ========== v4.0 MODULES: VIRTUAL PATCHING (CVE-specific) ==========
     try:
+        MODULE_HITS_TOTAL.labels(module="virtual-patching").inc()
         vp_result = virtual_patching.check_request(
             full_path, method, body=body_text, headers=headers_dict
         )
@@ -1521,6 +1529,7 @@ async def waf_middleware(request: Request, call_next):
 
     # ========== v4.0 MODULES: COOKIE SECURITY ==========
     try:
+        MODULE_HITS_TOTAL.labels(module="cookie-security").inc()
         cookie_result = cookie_security.check_request_cookies(
             headers_dict.get("cookie", ""), client
         )
@@ -1862,6 +1871,7 @@ async def waf_middleware(request: Request, call_next):
             all_representations = evasion_detector.get_all_representations(
                 full_path + " " + body_text
             )
+            MODULE_HITS_TOTAL.labels(module="evasion").inc()
             evasion_info = evasion_detector.detect_evasion(full_path + " " + body_text)
             if evasion_info and evasion_info.get("evasion_detected"):
                 for rep in all_representations:
@@ -1935,6 +1945,7 @@ async def waf_middleware(request: Request, call_next):
         except Exception:
             log.debug("Evasion detector error", exc_info=True)
 
+    MODULE_HITS_TOTAL.labels(module="regex").inc()
     blocked, reason = await asyncio.get_event_loop().run_in_executor(
         None, functools.partial(rules.check_regex_rules, full_path, body_text, dict(request.headers))
     )
@@ -2064,6 +2075,7 @@ async def waf_middleware(request: Request, call_next):
         lifecycle = engine.lifecycle_mode  # "observation" | "active"
 
         if ML_MODE == "advanced" and engine.is_trained:
+            MODULE_HITS_TOTAL.labels(module="ml-engine").inc()
             ml_result = ml_engine.predict_request(
                 full_path, body_text, dict(request.headers), method
             )
