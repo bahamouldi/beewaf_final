@@ -394,10 +394,8 @@ def main():
         },
     }
 
-    # Write output
+    # Write output (never use sys.argv when called from FastAPI/uvicorn)
     output_file = DEFAULT_OUTPUT
-    if len(sys.argv) > 1:
-        output_file = sys.argv[1]
 
     os.makedirs(os.path.dirname(output_file), exist_ok=True)
     with open(output_file, "w") as f:
