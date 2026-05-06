@@ -371,14 +371,15 @@ def main():
     print(f"📋 FP exception groups generated: {len(exceptions)}")
 
     # Build output
+    projects_dir = os.environ.get("BEEWAF_PROJECTS_DIR", "/opt/beewaf-projects")
+    from datetime import datetime
     output = {
         "version": "1.0",
-        "generated_at": "2026-04-13",
+        "generated_at": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
         "source_projects": {
-            "idts_back": os.path.join(PFE_DIR, "idts_back"),
-            "idts_front": os.path.join(PFE_DIR, "idts_front"),
-            "kairos_back": os.path.join(PFE_DIR, "kairos_back"),
-            "kairos_front": os.path.join(PFE_DIR, "kairos_front"),
+            p: os.path.join(projects_dir, p)
+            for p in ("idts_back", "idts_front", "kairos_back", "kairos_front",
+                      "association_back", "association_front")
         },
         "routes": all_routes,
         "fp_exceptions": exceptions,
