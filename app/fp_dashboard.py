@@ -121,10 +121,10 @@ tr:hover td{background:rgba(108,140,255,.03)}
 <a href="#" onclick="showTab('blocking')" id="nav-blocking">Blocking</a>
 <a href="#" onclick="showTab('ips')" id="nav-ips">IPs</a>
 <a href="#" onclick="showTab('learning')" id="nav-learning">Learning</a>
- <a href="#" onclick="showTab('autotune')" id="nav-autotune">Auto-Tune</a>
- <a href="#" onclick="showTab('discover')" id="nav-discover">Auto-Discover</a>
- <a href="#" onclick="showTab('export')" id="nav-export">Import/Export</a>
- <a href="#" onclick="showTab('mlengine')" id="nav-mlengine" style="color:var(--info)">ML Engine</a>
+<a href="#" onclick="showTab('autotune')" id="nav-autotune">Auto-Tune</a>
+<a href="#" onclick="showTab('discover')" id="nav-discover">Auto-Discover</a>
+<a href="#" onclick="showTab('export')" id="nav-export">Import/Export</a>
+<a href="#" onclick="showTab('mlengine')" id="nav-mlengine" style="color:var(--info)">ML Engine</a>
 </div>
 <div class="container">
 <div id="tab-policy" class="tab-content active">
@@ -176,20 +176,20 @@ tr:hover td{background:rgba(108,140,255,.03)}
 <div class="card"><h2>Threshold Overrides</h2><table id="threshold-table"><thead><tr><th>Signature</th><th>Threshold</th><th>Actions</th></tr></thead><tbody></tbody></table></div>
 <div class="card"><h2>Adjustment History</h2><table id="tuning-history-table"><thead><tr><th>Time</th><th>Signature</th><th>Old</th><th>New</th><th>Trigger</th></tr></thead><tbody></tbody></table></div>
 </div>
- <div id="tab-discover" class="tab-content">
- <div class="card"><h2>🔄 Route Auto-Discovery — Zero-Code FP Elimination</h2>
- <p style="font-size:11px;color:var(--muted);margin-bottom:12px">
- Auto-detects ALL projects in <code>/home/kali/pfe/</code> (Java Spring Boot + Angular), scrapes their routes, and creates FP exceptions automatically. No code changes needed.</p>
- <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
- <button class="btn btn-primary" onclick="scrapeRoutes()">1. Scrape Routes</button>
- <button class="btn btn-success" onclick="populateFP()">2. Populate FP Exceptions</button>
- <button class="btn" style="background:var(--success);border-color:var(--success);color:#fff" onclick="scrapeAndApply()">⚡ One-Click (Scrape + Apply)</button>
- </div>
- <div id="disc-status" style="font-size:11px;color:var(--muted);margin-bottom:8px;white-space:pre-line"></div></div>
- <div class="card"><h2>📊 Scraped Routes by Project</h2><div id="project-routes" style="font-size:11px"></div></div>
- <div class="card"><h2>🛡️ FP Exceptions (Auto-Generated)</h2><table id="disc-table"><thead><tr><th>Project</th><th>Type</th><th>Routes</th><th>Prefixes</th><th>Categories Ignored</th></tr></thead><tbody></tbody></table></div>
- </div>
- <div id="tab-export" class="tab-content">
+<div id="tab-discover" class="tab-content">
+<div class="card"><h2>Route Auto-Discovery — Zero-Code FP Elimination</h2>
+<p style="font-size:11px;color:var(--muted);margin-bottom:12px">
+Auto-detects ALL projects in <code>/opt/beewaf-projects/</code> (Java Spring Boot + Angular), scrapes their routes, and creates FP exceptions automatically. No code changes needed.</p>
+<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+<button class="btn btn-primary" onclick="scrapeRoutes()">1. Scrape Routes</button>
+<button class="btn btn-success" onclick="populateFP()">2. Populate FP Exceptions</button>
+<button class="btn" style="background:var(--success);border-color:var(--success);color:#fff" onclick="scrapeAndApply()">One-Click (Scrape + Apply)</button>
+</div>
+<div id="disc-status" style="font-size:11px;color:var(--muted);margin-bottom:8px;white-space:pre-line"></div></div>
+<div class="card"><h2>Scraped Routes by Project</h2><div id="project-routes" style="font-size:11px"></div></div>
+<div class="card"><h2>FP Exceptions (Auto-Generated)</h2><table id="disc-table"><thead><tr><th>Project</th><th>Type</th><th>Routes</th><th>Prefixes</th><th>Categories Ignored</th></tr></thead><tbody></tbody></table></div>
+</div>
+<div id="tab-export" class="tab-content">
 <div class="card"><h2>Policy Import / Export</h2><div style="display:flex;gap:10px;margin-bottom:12px"><button class="btn btn-primary" onclick="exportPolicy()">Export Current Policy</button><label class="btn" style="cursor:pointer">Import Policy <input type="file" accept=".json" style="display:none" onchange="importPolicy(event)"></label></div><textarea id="policy-json" style="width:100%;min-height:300px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:11px;font-family:monospace" readonly></textarea></div>
 <div class="card"><h2>Version History</h2><table id="versions-table"><thead><tr><th>Version</th><th>Time</th><th>Description</th></tr></thead><tbody></tbody></table></div>
 </div>
@@ -474,7 +474,7 @@ try{
 }catch(e){}}
 
 async function scrapeRoutes(){
-  document.getElementById('disc-status').innerHTML='⏳ Scraping routes from /home/kali/pfe/...';
+  document.getElementById('disc-status').innerHTML='Scraping routes from backend projects...';
   try{
     const d=await api('/route-registry/scrape','POST');
     let msg=`✅ Scraped! ${d.stats?.total_routes||0} routes across ${Object.keys(d.stats?.by_project||{}).length} projects.\n`;
@@ -670,18 +670,79 @@ async function mlTest(){
   `;
 }
 </script>
-<!-- v8.2 FIX: API key NEVER embedded in HTML. Prompt once, stored in sessionStorage. -->
+<!-- v8.10: API key from sessionStorage or URL param. Redirect to login if missing. -->
 <script>
 (function(){
-  var k = sessionStorage.getItem('beewaf_fp_api_key');
-  if(!k){
-    k = window.prompt('BeeWAF FP Dashboard — enter API key (X-FP-API-Key):','');
-    if(k){ sessionStorage.setItem('beewaf_fp_api_key', k); }
+  // Try URL param first (set by login page), then sessionStorage
+  var params = new URLSearchParams(window.location.search);
+  var k = params.get('fp_api_key') || sessionStorage.getItem('beewaf_fp_api_key');
+  if(k){
+    sessionStorage.setItem('beewaf_fp_api_key', k);
+    // Clean URL (remove key from address bar)
+    if(params.has('fp_api_key')){
+      params.delete('fp_api_key');
+      var clean = window.location.pathname + (params.toString()?'?'+params.toString():'');
+      window.history.replaceState({}, '', clean);
+    }
   }
-  window.BEEWAF_FP_API_KEY = k || '';
-  // Helper: clear stored key (e.g. on 401/403)
-  window.beewafResetKey = function(){ sessionStorage.removeItem('beewaf_fp_api_key'); location.reload(); };
+  if(!k){
+    // No key at all — redirect to login
+    window.location.href='/fp-dashboard/';
+    return;
+  }
+  window.BEEWAF_FP_API_KEY = k;
+  window.beewafResetKey = function(){ sessionStorage.removeItem('beewaf_fp_api_key'); window.location.href='/fp-dashboard/'; };
 })();
+</script>
+</body>
+</html>"""
+
+
+# ── Login page shown when accessing /fp-dashboard/ without valid API key ──
+_LOGIN_HTML = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BeeWAF — Login</title>
+<style>
+:root{--bg:#0f1117;--card:#1a1d27;--border:#2a2d3a;--text:#e1e4ed;--muted:#8b8fa3;--primary:#6c8cff;--danger:#ff6b6b}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;align-items:center;justify-content:center}
+.login-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:32px;width:380px;text-align:center}
+.login-card h1{font-size:22px;color:var(--primary);margin-bottom:4px}
+.login-card p{font-size:12px;color:var(--muted);margin-bottom:20px}
+.login-card input{width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:13px;margin-bottom:12px}
+.login-card input:focus{outline:none;border-color:var(--primary)}
+.login-card button{width:100%;padding:10px;background:var(--primary);border:none;border-radius:6px;color:#fff;font-size:13px;font-weight:600;cursor:pointer}
+.login-card button:hover{opacity:.9}
+.error{color:var(--danger);font-size:11px;margin-top:8px;display:none}
+</style>
+</head>
+<body>
+<div class="login-card">
+  <h1>BeeWAF ASM</h1>
+  <p>Security Policy Manager — enter your API key to continue</p>
+  <form onsubmit="return doLogin(event)">
+    <input type="password" id="key" placeholder="API Key (X-FP-API-Key)" autofocus>
+    <button type="submit">Sign In</button>
+  </form>
+  <div class="error" id="err">Invalid API key. Please try again.</div>
+</div>
+<script>
+async function doLogin(e){
+  e.preventDefault();
+  var k=document.getElementById('key').value.trim();
+  if(!k)return false;
+  var r=await fetch('/fp-dashboard/api/policy',{headers:{'X-FP-API-Key':k}});
+  if(r.ok){
+    sessionStorage.setItem('beewaf_fp_api_key',k);
+    window.location.href='/fp-dashboard/?fp_api_key='+encodeURIComponent(k);
+  } else {
+    document.getElementById('err').style.display='block';
+  }
+  return false;
+}
 </script>
 </body>
 </html>"""
@@ -719,14 +780,22 @@ async def verify_fp_api_key(
     return api_key
 
 
-# Read-only endpoints don't require auth (dashboard display)
-# Write/delete endpoints require auth via verify_fp_api_key dependency
+# ALL endpoints require auth — dashboard page included (v8.10 security fix).
+# The HTML page now requires a valid API key via query param or header.
+# Without it, a login form is shown instead of the full dashboard.
 
 
 @router.get("/", response_class=HTMLResponse)
-async def dashboard_page():
-    # v8.2 FIX: API key NEVER injected in HTML. Frontend prompts user.
-    return DASHBOARD_HTML
+async def dashboard_page(
+    fp_api_key: Optional[str] = None,
+    header_key: str = Depends(_fp_api_key_header),
+):
+    """Serve dashboard HTML only if authenticated via header or ?fp_api_key= query."""
+    api_key = header_key or fp_api_key
+    if api_key and secrets.compare_digest(api_key, _FP_API_KEY):
+        return DASHBOARD_HTML
+    # Not authenticated → show minimal login page
+    return _LOGIN_HTML
 
 
 # --- Policy ---
@@ -1188,7 +1257,7 @@ def _run_populator_sync(force: bool = True):
 @router.post("/api/route-registry/scrape")
 async def api_route_registry_scrape(_api_key: str = Depends(verify_fp_api_key)):
     """
-    Run the route scraper to auto-discover all projects in /home/kali/pfe/
+    Run the route scraper to auto-discover all projects in /opt/beewaf-projects/
     and generate route_database.json. Runs in-process via asyncio.to_thread.
     """
     try:

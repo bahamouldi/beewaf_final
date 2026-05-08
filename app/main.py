@@ -410,6 +410,19 @@ async def waf_middleware(request: Request, call_next):
                 },
             )
     # ========== END SECURE CLIENT IP EXTRACTION ==========
+
+    # v8.10: Skip internal endpoints early — avoid inflating WAF module metrics
+    # with Prometheus scrapes (~every 15s) and K8s health probes (~every 5s).
+    _raw_path = request.url.path
+    _raw_qs = str(request.url.query) if request.url.query else ""
+    if _raw_path == "/health" and not _raw_qs:
+        ACTIVE_REQUESTS.dec()
+        return await call_next(request)
+    if _raw_path == "/metrics" and not _raw_qs:
+        if _is_infra_ip(client):
+            ACTIVE_REQUESTS.dec()
+            return await call_next(request)
+
     # Check IP blocklist first (auto-blocked attackers)
     MODULE_HITS_TOTAL.labels(module="ip-blacklist").inc()
     if ip_blocklist.is_blocked(client):
@@ -772,11 +785,7 @@ async def waf_middleware(request: Request, call_next):
     # Combine path and query for WAF checking
     full_path = f"{path}?{query_string}" if query_string else path
 
-    # Skip ONLY health endpoint from WAF processing (for K8s liveness/readiness probes)
-    # /metrics is now protected and requires internal IP
-    if path == "/health" and not query_string:
-        ACTIVE_REQUESTS.dec()
-        return await call_next(request)
+    # /health and internal /metrics are handled in the early skip above (before ip-blacklist).
 
     # v7.0: FP Dashboard — bypass WAF only for authenticated requests.
     # Reason: dashboard may POST bodies containing raw attack payloads (ML predict test,
