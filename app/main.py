@@ -196,8 +196,8 @@ def _refresh_fp_metrics() -> None:
         fps = stats.get("false_positives", 0) or 0
         attacks = stats.get("confirmed_attacks", 0) or 0
         undecided = stats.get("undecided", 0) or 0
-        denom = fps + attacks
-        FP_RATE.set((fps / denom) if denom > 0 else 0.0)
+        total = fps + attacks + undecided
+        FP_RATE.set((fps / total) if total > 0 else 0.0)
         VIOLATIONS_PENDING.set(undecided)
     except Exception:
         pass
