@@ -1287,6 +1287,12 @@ def check_regex_rules(
             "cmd-injection",
         ),
         # === V-8.11 Bypass fixes (Burp production test 2026-05-09) ===
+        # SSTI: Jinja/Twig {{7*7}}, Spring EL #{...}, Freemarker ${...}
+        (re.compile(r"\{\{.{1,50}\}\}", 0), "ssti"),
+        (re.compile(r"#\{.{1,50}\}", 0), "ssti"),
+        (re.compile(r"\$\{.{1,50}\}", 0), "ssti"),
+        # Java deserialization magic bytes (base64-encoded rO0AB or raw \xac\xed)
+        (re.compile(r"rO0AB[A-Za-z0-9+/]{4,}", 0), "java-deserialization"),
         # NoSQL injection operators in JSON body: {"email":{"$ne":null},"password":{"$gt":""}}
         # The path-allowlist (route_registry) was bypassing these on /api/auth/login.
         # Match the operator inside a JSON object structure to avoid FP on prose.
@@ -1399,10 +1405,7 @@ def check_regex_rules(
                 or pat.search(decoded_target)
                 or pat.search(decoded_target_plus)
             ):
-                if is_allowed and not body:
-                    pass
-                else:
-                    return True, f"high-severity-{kind}"
+                return True, f"high-severity-{kind}"
 
     # Check malicious headers (always active, even on allowed paths)
     # Check raw headers directly (not through _headers_to_text which skips some)
