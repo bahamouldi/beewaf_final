@@ -1286,6 +1286,22 @@ def check_regex_rules(
             ),
             "cmd-injection",
         ),
+        # === V-8.11 Bypass fixes (Burp production test 2026-05-09) ===
+        # NoSQL injection operators in JSON body: {"email":{"$ne":null},"password":{"$gt":""}}
+        # The path-allowlist (route_registry) was bypassing these on /api/auth/login.
+        # Match the operator inside a JSON object structure to avoid FP on prose.
+        (
+            re.compile(
+                r'"\s*\$(?:ne|gt|gte|lt|lte|in|nin|exists|regex|where|all|elemMatch|size|mod|expr|jsonSchema|geoWithin|near|text)\s*"\s*:',
+                re.I,
+            ),
+            "nosql-injection",
+        ),
+        # NoSQL $where with code execution
+        (
+            re.compile(r'"\s*\$where\s*"\s*:\s*"[^"]*(?:sleep|while|for|function)', re.I),
+            "nosql-injection",
+        ),
     ]
 
     # Malicious header patterns that should ALWAYS be blocked, even on ALLOW_PATHS
