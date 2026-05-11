@@ -423,7 +423,21 @@ async def waf_middleware(request: Request, call_next):
             ACTIVE_REQUESTS.dec()
             return await call_next(request)
 
-    # Check IP blocklist first (auto-blocked attackers)
+    # v8.13: Trusted IPs bypass ALL checks — must come before ip-blacklist so that
+    # whitelisted pentest/admin IPs are never caught by DDoS auto-block.
+    if fp_manager.is_trusted_ip(client):
+        ACTIVE_REQUESTS.dec()
+        return await call_next(request)
+
+    # v7.0: F5 ASM Disallowed IPs — permanently blocked, check before full scan
+    if fp_manager.is_disallowed_ip(client):
+        ACTIVE_REQUESTS.dec()
+        return JSONResponse(
+            status_code=403,
+            content={"blocked": True, "reason": "ip-disallowed"},
+        )
+
+    # Check IP blocklist (auto-blocked attackers — DDoS / rate abuse)
     MODULE_HITS_TOTAL.labels(module="ip-blacklist").inc()
     if ip_blocklist.is_blocked(client):
         log.warning(
@@ -805,19 +819,6 @@ async def waf_middleware(request: Request, call_next):
             ACTIVE_REQUESTS.dec()
             return await call_next(request)
         # No valid key → fall through to WAF scan (unauthenticated probes get scanned)
-
-    # v7.0: F5 ASM Trusted IPs — bypass all WAF checks
-    if fp_manager.is_trusted_ip(client):
-        ACTIVE_REQUESTS.dec()
-        return await call_next(request)
-
-    # v7.0: F5 ASM Disallowed IPs — block immediately
-    if fp_manager.is_disallowed_ip(client):
-        ACTIVE_REQUESTS.dec()
-        return JSONResponse(
-            status_code=403,
-            content={"blocked": True, "reason": "ip-disallowed"},
-        )
 
     # /metrics restricted to internal IPs only (K8s probes, Prometheus scraper)
     if path == "/metrics" and not query_string:

@@ -1052,6 +1052,18 @@ async def api_remove_trusted_ip(ip: str, _api_key: str = Depends(verify_fp_api_k
     return {"ok": True}
 
 
+@router.post("/api/unblock-ip")
+async def api_unblock_ip(request: Request, _api_key: str = Depends(verify_fp_api_key)):
+    """v8.13: Manually unblock an IP from the in-memory DDoS auto-blocklist."""
+    from app.main import ip_blocklist
+    data = await request.json()
+    ip = data.get("ip", "").strip()
+    if not ip:
+        return JSONResponse(status_code=400, content={"error": "ip required"})
+    ip_blocklist.unblock_ip(ip)
+    return {"ok": True, "ip": ip, "message": "IP unblocked from DDoS auto-blocklist"}
+
+
 @router.get("/api/disallowed-ips")
 async def api_list_disallowed_ips(_api_key: str = Depends(verify_fp_api_key)):
     return fp_manager.get_manager().list_disallowed_ips()
