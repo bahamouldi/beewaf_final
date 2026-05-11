@@ -154,7 +154,7 @@ class AttackSignature:
     def fp_rate(self) -> float:
         if self.hit_count == 0:
             return 0.0
-        return self.false_positive_count / self.hit_count
+        return min(self.false_positive_count / self.hit_count, 1.0)
 
     @property
     def confidence(self) -> float:
