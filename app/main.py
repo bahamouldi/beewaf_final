@@ -196,8 +196,8 @@ def _refresh_fp_metrics() -> None:
         fps = stats.get("false_positives", 0) or 0
         attacks = stats.get("confirmed_attacks", 0) or 0
         undecided = stats.get("undecided", 0) or 0
-        denom = fps + attacks
-        FP_RATE.set((fps / denom) if denom > 0 else 0.0)
+        total = fps + attacks + undecided
+        FP_RATE.set((fps / total) if total > 0 else 0.0)
         VIOLATIONS_PENDING.set(undecided)
     except Exception:
         pass
@@ -438,6 +438,7 @@ async def waf_middleware(request: Request, call_next):
             },
         )
         BLOCKED_TOTAL.labels(reason="ip-blacklist").inc()
+        REQUESTS_TOTAL.labels(method=request.method, endpoint=request.url.path, status="403").inc()
         ACTIVE_REQUESTS.dec()
         return JSONResponse(
             status_code=403,
@@ -482,6 +483,7 @@ async def waf_middleware(request: Request, call_next):
             },
         )
         BLOCKED_TOTAL.labels(reason="path-traversal").inc()
+        REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
         ACTIVE_REQUESTS.dec()
         return JSONResponse(
             status_code=403,
@@ -517,6 +519,7 @@ async def waf_middleware(request: Request, call_next):
                 },
             )
             BLOCKED_TOTAL.labels(reason="host-header-injection").inc()
+            REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
             ACTIVE_REQUESTS.dec()
             return JSONResponse(
                 status_code=403,
@@ -629,6 +632,7 @@ async def waf_middleware(request: Request, call_next):
                 },
             )
             BLOCKED_TOTAL.labels(reason="sensitive-path").inc()
+            REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
             ACTIVE_REQUESTS.dec()
             return JSONResponse(
                 status_code=403, content={"blocked": True, "reason": "access-denied"}
@@ -663,6 +667,7 @@ async def waf_middleware(request: Request, call_next):
                     },
                 )
                 BLOCKED_TOTAL.labels(reason="xff-spoof").inc()
+                REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
                 ACTIVE_REQUESTS.dec()
                 return JSONResponse(
                     status_code=403, content={"blocked": True, "reason": "xff-spoof"}
@@ -681,6 +686,7 @@ async def waf_middleware(request: Request, call_next):
             },
         )
         BLOCKED_TOTAL.labels(reason="business-logic").inc()
+        REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
         ACTIVE_REQUESTS.dec()
         return JSONResponse(
             status_code=403, content={"blocked": True, "reason": "business-logic"}
@@ -705,6 +711,7 @@ async def waf_middleware(request: Request, call_next):
                 },
             )
             BLOCKED_TOTAL.labels(reason="http-smuggling").inc()
+            REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
             ACTIVE_REQUESTS.dec()
             return JSONResponse(
                 status_code=403, content={"blocked": True, "reason": "http-smuggling"}
@@ -724,6 +731,7 @@ async def waf_middleware(request: Request, call_next):
                 },
             )
             BLOCKED_TOTAL.labels(reason="http-smuggling").inc()
+            REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
             ACTIVE_REQUESTS.dec()
             return JSONResponse(
                 status_code=403, content={"blocked": True, "reason": "http-smuggling"}
@@ -762,6 +770,7 @@ async def waf_middleware(request: Request, call_next):
                     },
                 )
                 BLOCKED_TOTAL.labels(reason="range-header-abuse").inc()
+                REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
                 ACTIVE_REQUESTS.dec()
                 return JSONResponse(
                     status_code=400,
@@ -924,6 +933,7 @@ async def waf_middleware(request: Request, call_next):
                     },
                 )
                 BLOCKED_TOTAL.labels(reason="brute-force").inc()
+                REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
                 ACTIVE_REQUESTS.dec()
                 ip_blocklist.record_attack(client)
                 return JSONResponse(
@@ -968,6 +978,7 @@ async def waf_middleware(request: Request, call_next):
                 },
             )
             BLOCKED_TOTAL.labels(reason="ddos-protection").inc()
+            REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
             ACTIVE_REQUESTS.dec()
             return JSONResponse(
                 status_code=429, content={"blocked": True, "reason": reason_str}
@@ -992,6 +1003,7 @@ async def waf_middleware(request: Request, call_next):
                     },
                 )
                 BLOCKED_TOTAL.labels(reason="ddos-protection").inc()
+                REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
                 ACTIVE_REQUESTS.dec()
                 return JSONResponse(
                     status_code=429, content={"blocked": True, "reason": reason_str}
@@ -1080,6 +1092,7 @@ async def waf_middleware(request: Request, call_next):
         if ddos_engine and hasattr(ddos_engine, "_escalate"):
             ddos_engine._escalate(client, slow_alert.get("attack", "slow"))
         BLOCKED_TOTAL.labels(reason="ddos-protection").inc()
+        REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
         ACTIVE_REQUESTS.dec()
         return JSONResponse(
             status_code=429, content={"blocked": True, "reason": reason_str}
@@ -1110,6 +1123,7 @@ async def waf_middleware(request: Request, call_next):
                 },
             )
             BLOCKED_TOTAL.labels(reason="business-logic").inc()
+            REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
             ACTIVE_REQUESTS.dec()
             return JSONResponse(
                 status_code=403, content={"blocked": True, "reason": "business-logic"}
@@ -1129,6 +1143,7 @@ async def waf_middleware(request: Request, call_next):
                 },
             )
             BLOCKED_TOTAL.labels(reason="business-logic").inc()
+            REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
             ACTIVE_REQUESTS.dec()
             return JSONResponse(
                 status_code=403, content={"blocked": True, "reason": "business-logic"}
@@ -1192,6 +1207,7 @@ async def waf_middleware(request: Request, call_next):
                 },
             )
             BLOCKED_TOTAL.labels(reason="protocol-violation").inc()
+            REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
             ACTIVE_REQUESTS.dec()
             ip_blocklist.record_attack(client)
             return JSONResponse(
@@ -1220,6 +1236,7 @@ async def waf_middleware(request: Request, call_next):
                 },
             )
             BLOCKED_TOTAL.labels(reason="geo-block").inc()
+            REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
             ACTIVE_REQUESTS.dec()
             return JSONResponse(
                 status_code=403, content={"blocked": True, "reason": reason_str}
@@ -1245,6 +1262,7 @@ async def waf_middleware(request: Request, call_next):
                 },
             )
             BLOCKED_TOTAL.labels(reason="bot-detected").inc()
+            REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
             ACTIVE_REQUESTS.dec()
             ip_blocklist.record_attack(client)
             return JSONResponse(
@@ -1280,6 +1298,7 @@ async def waf_middleware(request: Request, call_next):
                 },
             )
             BLOCKED_TOTAL.labels(reason="advanced-bot").inc()
+            REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
             ACTIVE_REQUESTS.dec()
             ip_blocklist.record_attack(client)
             return JSONResponse(
@@ -1323,6 +1342,7 @@ async def waf_middleware(request: Request, call_next):
                 },
             )
             BLOCKED_TOTAL.labels(reason="threat-intel").inc()
+            REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
             ACTIVE_REQUESTS.dec()
             ip_blocklist.record_attack(client)
             correlation_engine.record_event(
@@ -1358,6 +1378,7 @@ async def waf_middleware(request: Request, call_next):
                 },
             )
             BLOCKED_TOTAL.labels(reason="threat-feed").inc()
+            REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
             ACTIVE_REQUESTS.dec()
             ip_blocklist.record_attack(client)
             correlation_engine.record_event(
@@ -1391,6 +1412,7 @@ async def waf_middleware(request: Request, call_next):
                 },
             )
             BLOCKED_TOTAL.labels(reason="session-violation").inc()
+            REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
             ACTIVE_REQUESTS.dec()
             correlation_engine.record_event(
                 client, reason_str, path=path, severity="high"
@@ -1433,6 +1455,7 @@ async def waf_middleware(request: Request, call_next):
                     },
                 )
                 BLOCKED_TOTAL.labels(reason="api-rate-limit").inc()
+                REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
                 ACTIVE_REQUESTS.dec()
                 # PAS de ip_blocklist.record_attack() ici !
                 return JSONResponse(
@@ -1454,6 +1477,7 @@ async def waf_middleware(request: Request, call_next):
                     },
                 )
                 BLOCKED_TOTAL.labels(reason="api-security").inc()
+                REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
                 ACTIVE_REQUESTS.dec()
                 ip_blocklist.record_attack(client)
                 correlation_engine.record_event(
@@ -1485,6 +1509,7 @@ async def waf_middleware(request: Request, call_next):
                 },
             )
             BLOCKED_TOTAL.labels(reason="api-discovery").inc()
+            REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
             ACTIVE_REQUESTS.dec()
             correlation_engine.record_event(
                 client, reason_str, path=path, severity="high"
@@ -1518,6 +1543,7 @@ async def waf_middleware(request: Request, call_next):
                 },
             )
             BLOCKED_TOTAL.labels(reason="virtual-patch").inc()
+            REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
             ACTIVE_REQUESTS.dec()
             ip_blocklist.record_attack(client)
             correlation_engine.record_event(
@@ -1562,6 +1588,7 @@ async def waf_middleware(request: Request, call_next):
                 },
             )
             BLOCKED_TOTAL.labels(reason="cookie-security").inc()
+            REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
             ACTIVE_REQUESTS.dec()
             ip_blocklist.record_attack(client)
             correlation_engine.record_event(
@@ -1597,6 +1624,7 @@ async def waf_middleware(request: Request, call_next):
                     },
                 )
                 BLOCKED_TOTAL.labels(reason="websocket-violation").inc()
+                REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
                 ACTIVE_REQUESTS.dec()
                 correlation_engine.record_event(
                     client, "websocket-violation", path=path, severity="medium"
@@ -1628,6 +1656,7 @@ async def waf_middleware(request: Request, call_next):
                 },
             )
             BLOCKED_TOTAL.labels(reason="payload-analysis").inc()
+            REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
             ACTIVE_REQUESTS.dec()
             ip_blocklist.record_attack(client)
             correlation_engine.record_event(
@@ -1935,6 +1964,7 @@ async def waf_middleware(request: Request, call_next):
                             },
                         )
                         BLOCKED_TOTAL.labels(reason="evasion-detected").inc()
+                        REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
                         ACTIVE_REQUESTS.dec()
                         ip_blocklist.record_attack(client)
                         correlation_engine.record_event(
@@ -2225,6 +2255,7 @@ async def waf_middleware(request: Request, call_next):
                     },
                 )
                 BLOCKED_TOTAL.labels(reason="zero-day").inc()
+                REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
                 ACTIVE_REQUESTS.dec()
                 ip_blocklist.record_attack(client)
                 correlation_engine.record_event(
@@ -2277,6 +2308,7 @@ async def waf_middleware(request: Request, call_next):
                 },
             )
             BLOCKED_TOTAL.labels(reason="adaptive-learning").inc()
+            REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
             ACTIVE_REQUESTS.dec()
             return JSONResponse(
                 status_code=403, content={"blocked": True, "reason": reason_str}
@@ -2312,6 +2344,7 @@ async def waf_middleware(request: Request, call_next):
                 },
             )
             BLOCKED_TOTAL.labels(reason="correlation-engine").inc()
+            REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
             ACTIVE_REQUESTS.dec()
             ip_blocklist.record_attack(client)
             return JSONResponse(
@@ -2378,6 +2411,7 @@ async def waf_middleware(request: Request, call_next):
                     },
                 )
                 BLOCKED_TOTAL.labels(reason="dlp-leak").inc()
+                REQUESTS_TOTAL.labels(method=method, endpoint=path, status="403").inc()
                 # Mask sensitive data in response instead of blocking
                 masked_text = dlp.get_engine().mask_sensitive_data(resp_text)
                 resp_body = masked_text.encode("utf-8")
