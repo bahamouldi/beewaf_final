@@ -1251,7 +1251,7 @@ class PolicyManager:
     ) -> List[dict]:
         with self._lock:
             result = []
-            for le in self.learned_entities.values():
+            for key, le in self.learned_entities.items():
                 if le.accepted:
                     continue
                 if le.hit_count < min_hits:
@@ -1260,13 +1260,19 @@ class PolicyManager:
                     continue
                 d = asdict(le)
                 d["stability_days"] = le.stability_days
+                d["entity_key"] = key
                 result.append(d)
             result.sort(key=lambda x: x["confidence"], reverse=True)
             return result
 
     def accept_learning_suggestion(self, entity_key: str) -> Optional[dict]:
         with self._lock:
+            # Support both "url:/path" internal key and bare "/path" from API
             le = self.learned_entities.get(entity_key)
+            if not le:
+                le = self.learned_entities.get(f"url:{entity_key}")
+                if le:
+                    entity_key = f"url:{entity_key}"
             if not le:
                 return None
             le.accepted = True

@@ -1037,8 +1037,11 @@ async def api_list_trusted_ips(_api_key: str = Depends(verify_fp_api_key)):
 @router.post("/api/trusted-ips")
 async def api_add_trusted_ip(request: Request, _api_key: str = Depends(verify_fp_api_key)):
     data = await request.json()
+    ip = data.get("ip", "") or data.get("ip_address", "")
+    if not ip:
+        return JSONResponse(status_code=400, content={"error": "ip required"})
     tip = fp_manager.get_manager().add_trusted_ip(
-        ip=data.get("ip", ""),
+        ip=ip,
         description=data.get("description", ""),
     )
     return {"ok": True, "ip": tip.ip_address}
