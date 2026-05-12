@@ -32,7 +32,10 @@ RUN pip install --no-cache-dir -U pip setuptools wheel && \
 COPY . /app
 
 # === ENTRAÎNER LES MODÈLES ML PENDANT LE BUILD ===
-RUN mkdir -p /app/models && \
+# Copier le CSIC dans /app/static/ AVANT l'entraînement — la PVC sera montée sur
+# /app/data/ au runtime et masquerait le CSV si on le laissait uniquement là.
+RUN mkdir -p /app/models /app/static && \
+    cp data/csic_database.csv /app/static/csic_database.csv && \
     python train_ml_models.py \
       --data data/csic_database.csv \
       --save models/ml_engine.pkl \
@@ -46,7 +49,7 @@ ENV PYTHONUNBUFFERED=1
 ENV BEEWAF_MODEL_PATH=/app/models/model.pkl
 ENV BEEWAF_ML_ENGINE_PATH=/app/models/ml_engine.pkl
 ENV BEEWAF_TRAIN_DATA=/app/data/train_demo.csv
-ENV BEEWAF_CSIC_DATA=/app/data/csic_database.csv
+ENV BEEWAF_CSIC_DATA=/app/static/csic_database.csv
 ENV BEEWAF_ML_DATASET_PATH=/app/data/ml_collected.jsonl
 ENV BEEWAF_ML_MODE=advanced
 
