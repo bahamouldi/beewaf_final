@@ -1447,8 +1447,11 @@ async def api_ml_set_mode(request: Request, _api_key: str = Depends(verify_fp_ap
 
 @router.post("/api/ml/train")
 async def api_ml_train(_api_key: str = Depends(verify_fp_api_key)):
-    """Train the ML engine from the collected traffic dataset."""
-    result = ml_engine.train_from_dataset(_ML_ENGINE_PATH)
+    """Train the ML engine from the collected traffic dataset (async to keep health probes alive)."""
+    import asyncio
+    result = await asyncio.get_event_loop().run_in_executor(
+        None, lambda: ml_engine.train_from_dataset(_ML_ENGINE_PATH)
+    )
     if not result.get("ok"):
         return JSONResponse(status_code=400, content=result)
     ml_engine.save_dataset(_ML_DATASET_PATH)
@@ -1457,12 +1460,15 @@ async def api_ml_train(_api_key: str = Depends(verify_fp_api_key)):
 
 @router.post("/api/ml/train-csic")
 async def api_ml_train_csic(_api_key: str = Depends(verify_fp_api_key)):
-    """Train the ML engine from the CSIC 2010 benchmark dataset."""
+    """Train the ML engine from the CSIC 2010 benchmark dataset (runs in background thread)."""
     csic_path = os.environ.get("BEEWAF_CSIC_DATA", "data/csic_database.csv")
     if not os.path.exists(csic_path):
         return JSONResponse(status_code=404, content={"error": f"CSIC data not found: {csic_path}"})
     from waf import ml_engine as _mle
-    result = _mle.train_from_csic(csic_path, _ML_ENGINE_PATH)
+    import asyncio
+    result = await asyncio.get_event_loop().run_in_executor(
+        None, lambda: _mle.train_from_csic(csic_path, _ML_ENGINE_PATH)
+    )
     if not result.get("ok"):
         return JSONResponse(status_code=500, content=result)
     return result

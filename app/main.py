@@ -2709,12 +2709,14 @@ def retrain_ml():
 
 
 @app.post("/admin/retrain-ml-dataset", dependencies=[Depends(verify_api_key)])
-def retrain_ml_from_dataset():
-    """Retrain advanced ML engine from the collected traffic dataset."""
-    result = ml_engine.train_from_dataset(ML_ENGINE_PATH)
+async def retrain_ml_from_dataset():
+    """Retrain advanced ML engine from the collected traffic dataset (async to keep health probes alive)."""
+    import asyncio
+    result = await asyncio.get_event_loop().run_in_executor(
+        None, lambda: ml_engine.train_from_dataset(ML_ENGINE_PATH)
+    )
     if not result.get("ok"):
         raise HTTPException(status_code=400, detail=result)
-    # Persist dataset after successful training
     ml_engine.save_dataset(ML_DATASET_PATH)
     return result
 
