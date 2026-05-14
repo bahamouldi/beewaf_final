@@ -129,7 +129,7 @@ CMDI_PATTERNS = [
     r"[\n\r]\s*(?:whoami|id|ls|cat|wget|curl|nc|bash|sh|cmd|uname|pwd|ping|nslookup|dig)\b",  # Newline followed by command
     r"\|\s*(grep|awk|sed|sort|uniq|head|tail|cut)",  # Pipe with Unix commands
     r"\$IFS",  # IFS variable manipulation
-    r"\$\d+",  # Positional parameters ($1, $9)
+    r"(?:^|[;|&`\t\r\n\$]+)\$\d+\b",  # Positional parameters after shell context
     r"\$PATH|\$HOME|\$USER",  # Environment variables
     r"\\[a-z]",  # Backslash escaping (c\at)
     r"\{[a-z]+,[^}]+\}",  # Brace expansion {cat,/etc/passwd}
@@ -1426,8 +1426,8 @@ def check_regex_rules(
     # (host_header, effective_allow, path_clean, is_allowed already computed above)
 
     if is_allowed:
-        return False, None
-    if _is_safe_request(path, body):
+        pass  # let COMPILED_RULES run (was: return False, None — bypassed all attacks)
+    elif _is_safe_request(path, body):
         return False, None
 
     # Decode URL encoding to detect obfuscated attacks

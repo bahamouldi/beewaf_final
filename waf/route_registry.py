@@ -360,33 +360,10 @@ class RouteRegistry:
         be attacked with SQLi in query params. Only bypass "soft" FPs that commonly
         trigger on legitimate data (date formats, hex colors, etc.).
         """
-        # FIX: Never bypass severe attack categories via route matching alone.
-        # These categories indicate real attack intent, not false positives.
-        _SEVERITY_BLOCK_CATEGORIES = {
-            "regex-sqli",
-            "regex-xss",
-            "regex-rce",
-            "regex-cmdi",
-            "regex-cmd-injection",
-            "regex-path-traversal",
-            "regex-ssrf",
-            "regex-xxe",
-            "regex-lfi",
-            "regex-ssti",
-            "regex-ldap",
-            "regex-nosql-injection",
-            "regex-deserialization",
-            "regex-log4j",
-            "regex-log4shell",
-            "regex-jndi",
-            "high-severity-xss",
-            "exploit-campaign",
-            "regex-encoding_evasion",
-        }
-        if reason in _SEVERITY_BLOCK_CATEGORIES:
-            return False  # Never bypass for severe attacks
-
-        # Soft FP categories that commonly trigger on legitimate data
+        # FIX v8.14: Reverse logic — only bypass EXPLICIT soft FP categories.
+        # Everything else (including unknown regex categories) is treated as severe.
+        # Previously, only 19 specific categories were "severe" and 185+ were
+        # accidentally bypassed on known routes — enabling SQLi/XSS/RCE bypasses.
         _SOFT_FP_CATEGORIES = {
             "regex-date-format",
             "regex-email-pattern",
@@ -400,6 +377,17 @@ class RouteRegistry:
             "regex-url-path",
             "regex-html-tag",
             "regex-javascript",
+            "regex-idor_access",        # Legitimate user_id param on known routes
+            "regex-BUSINESS_LOGIC_V5",  # Legitimate filter param on known routes
+            "regex-BUSINESS_LOGIC",     # Legitimate filter param on known routes  
+            "regex-hpp_mega",           # Legitimate array params on known routes
+            "regex-business_logic",     # Legitimate filter patterns on known routes
+            "regex-business_logic_v5",  # Legitimate filter patterns on known routes
+            "regex-secrets_detection",  # Token params in legitimate API calls
+            "regex-session_auth_mega",  # OAuth callbacks on known routes
+            "regex-db_protocol_attacks", # Legitimate JSON/webhook bodies on known routes
+            "regex-regex_attacks",      # Regex validation endpoints
+            "regex-inject_misc",        # File upload parameters
         }
 
         clean_path = url.split("?")[0].rstrip("/")
@@ -422,21 +410,18 @@ class RouteRegistry:
                         ):
                             return True
 
-            # Also check if the path is a known route (should never be blocked)
-            # Note: can't call self.is_known_route() here — it would deadlock
+            # Also check if the path is a known route
+            # FIX v8.14: Only bypass for explicit soft FP categories (decorative/formatting)
+            # Everything else is treated as an attack — no more regex-* wildcard bypass.
             if clean_path in self._safe_exact:
-                # FIX v8.1: Only bypass for soft FP categories, not severe attacks
-                if reason in _SOFT_FP_CATEGORIES or (
-                    reason.startswith("regex-") and reason not in _SEVERITY_BLOCK_CATEGORIES
-                ):
+                if reason in _SOFT_FP_CATEGORIES:
                     return True
             # Check prefix match
             parts = clean_path.strip("/").split("/")
             for i in range(1, min(len(parts) + 1, 4)):
                 prefix = "/" + "/".join(parts[:i])
                 if prefix in self._safe_prefixes:
-                    # FIX v8.1: Only bypass for soft FP categories
-                    if reason.startswith("regex-") and reason not in _SEVERITY_BLOCK_CATEGORIES:
+                    if reason in _SOFT_FP_CATEGORIES:
                         return True
 
         return False
