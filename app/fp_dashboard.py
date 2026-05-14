@@ -312,7 +312,8 @@ document.getElementById('policy-stats').innerHTML=`
 <div class="stat-card"><div class="label">False Positives</div><div class="value">${d.false_positives}</div><div class="sub">${(d.overall_fp_rate*100).toFixed(1)}% FP rate</div></div>
 <div class="stat-card"><div class="label">Active Signatures</div><div class="value">${p.active_signatures||0}</div><div class="sub">${p.staging_signatures||0} staging &middot; ${p.disabled_signatures||0} disabled</div></div>
 <div class="stat-card"><div class="label">Exceptions</div><div class="value">${p.active_exceptions||0}</div><div class="sub">${p.pending_exceptions||0} pending</div></div>
-<div class="stat-card"><div class="label">Trusted IPs</div><div class="value">${p.trusted_ip_count||0}</div></div>`;
+<div class="stat-card"><div class="label">Trusted IPs</div><div class="value">${p.trusted_ip_count||0}</div></div>
+<div class="stat-card"><div class="label">ML Engine</div><div class="value" style="font-size:14px;color:${(d.ml_engine||{}).lifecycle_mode==='active'?'var(--danger)':'var(--info)'}">${(d.ml_engine||{}).lifecycle_mode==='active'?'🔴 ACTIVE':'👁 Observation'}</div><div class="sub">${(d.ml_engine||{}).is_trained?'Model trained':'Not trained'}</div></div>`;
 const readiness=p.enforcement_readiness||0;const color=readiness>80?'var(--success)':readiness>50?'var(--warning)':'var(--danger)';
 document.getElementById('readiness').innerHTML=`<div class="readiness-bar"><div class="readiness-fill" style="width:${readiness}%;background:${color}"></div></div><p style="font-size:12px;margin-top:6px">${readiness.toFixed(1)}% ready for blocking mode</p>`;
 document.getElementById('enforcement-mode').innerHTML=`<div class="toggle" style="margin-bottom:8px">
@@ -817,7 +818,19 @@ async def api_set_policy_mode(request: Request, _api_key: str = Depends(verify_f
 
 @router.get("/api/violation-stats")
 async def api_violation_stats(_api_key: str = Depends(verify_fp_api_key)):
-    return fp_manager.get_manager().get_violation_stats()
+    stats = fp_manager.get_manager().get_violation_stats()
+    # Augment with ML engine status so Policy tab shows ML info
+    try:
+        engine = ml_engine.get_engine()
+        stats["ml_engine"] = {
+            "lifecycle_mode": engine.lifecycle_mode,
+            "is_trained": engine.is_trained,
+            "last_trained_at": engine.last_trained_at,
+            "attack_threshold": engine.attack_threshold,
+        }
+    except Exception:
+        stats["ml_engine"] = {"lifecycle_mode": "unavailable", "is_trained": False}
+    return stats
 
 
 # --- Signatures ---
