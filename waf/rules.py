@@ -114,6 +114,11 @@ XSS_PATTERNS = [
     # === Service Worker XSS (NEW) ===
     r"navigator\.serviceWorker\.register\s*\(",
     r"importScripts\s*\(",
+    # === Evasion: whitespace/control chars injected inside tag name (V-8.18) ===
+    # Catches: <scr\tipt>, <scr\nipt>, <scr\x00ipt>, <scr%09ipt>, <scr%0aipt>
+    r"<scr[\s\x00-\x08\x0b\x0c\x0e-\x1f\x7f]+ipt",  # tab/newline/ctrl in script
+    r"<\s*s\s*c\s*r\s*i\s*p\s*t",                    # spaced: < s c r i p t >
+    r"<[^>]*\bon\w+[\s=]",                            # <tag onEvent= (generic handler)
 ]
 
 # ==================== COMMAND INJECTION PATTERNS ====================
