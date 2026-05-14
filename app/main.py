@@ -268,6 +268,13 @@ def startup_event():
                 ML_ENGINE_PATH,
             )
 
+    # Allow ENV var to override lifecycle mode persisted in pkl.
+    # Prevents a pkl saved in "active" mode from blocking all traffic on pod restart.
+    _ml_lifecycle_override = os.environ.get("BEEWAF_ML_LIFECYCLE", "").strip().lower()
+    if _ml_lifecycle_override in ("observation", "active"):
+        ml_engine.set_lifecycle_mode(_ml_lifecycle_override)
+        log.info("ML lifecycle overridden by BEEWAF_ML_LIFECYCLE=%s", _ml_lifecycle_override)
+
     # Load previously collected training dataset
     n = ml_engine.load_dataset(ML_DATASET_PATH)
     if n:

@@ -76,6 +76,10 @@ spec:
           value: "/app/models/ml_engine.pkl"
         # ML lifecycle: observation = collect traffic, never blocks via ML (safe default)
         # Switch to "active" via FP Dashboard → ML Engine tab once dataset is ready
+        # FIX: ENV var overrides lifecycle_mode persisted in pkl — prevents pod restart
+        # from loading an "active" pkl and blocking 100% of traffic.
+        - name: BEEWAF_ML_LIFECYCLE
+          value: "observation"
         - name: BEEWAF_ML_DATASET_PATH
           value: "/app/data/ml_collected.jsonl"
         # === ROUTE SCRAPER: directory containing app source code ===
