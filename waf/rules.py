@@ -761,6 +761,7 @@ _ALLOW_COMMON = [
     "/admin/retrain",
     "/admin/retrain-ml",
     "/admin/ml-predict",
+    "/fp-dashboard",
 ]
 
 # ── IDTS BACK (idts.back.dpc.com.tn) — context-path=/api ──
@@ -877,6 +878,7 @@ def _headers_to_text(headers: Dict[str, str]) -> str:
         "accept-encoding",
         "user-agent",
         "x-api-key",
+        "x-fp-api-key",
         "authorization",
         # Skip standard browser headers to avoid FPs with 10K rules
         "referer",
@@ -1014,7 +1016,9 @@ def _is_safe_request(path: str, body: str) -> bool:
         _qs_raw = (path or "").split("?", 1)[1]
         _qs_decoded = _urlp.unquote_plus(_qs_raw)
         # Raw attack characters in decoded query
-        _RAW_ATTACK = ("<", ">", "'", '"', "`", ";", "|", "../", "--", "/*", "*/", "$(", "${")
+        _RAW_ATTACK = ("<", ">", "'", '"', "`", ";", "|", "../", "--", "/*", "*/", "$(", "${",
+                       "169.254.169.254", "127.0.0.1", "0.0.0.0", "localhost", "[::1]",
+                       "file://", "gopher://", "dict://", "ftp://", "ldap://",)
         # URL-encoded attack chars (covers evasion when raw chars are encoded)
         _ENCODED_ATTACK = (
             "%3c", "%3e", "%3C", "%3E",  # < >
@@ -1333,6 +1337,23 @@ def check_regex_rules(
         (
             re.compile(r'"\s*\$where\s*"\s*:\s*"[^"]*(?:sleep|while|for|function)', re.I),
             "nosql-injection",
+        ),
+        # === V-8.22 SSRF: internal IP/metadata endpoints in query params ===
+        (
+            re.compile(
+                r"(?:url|uri|path|redirect|next|dest|target|link|goto|return|callback|proxy|fetch|load|src|href|action|endpoint)\s*="
+                r"[^&]*(?:169\.254\.169\.254|127\.0\.0\.1|0\.0\.0\.0|localhost|\[::1\]|10\.\d+\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+)",
+                re.I,
+            ),
+            "ssrf",
+        ),
+        (
+            re.compile(
+                r"(?:url|uri|path|redirect|next|dest|target|link|goto|return|callback|proxy|fetch|load|src|href|action|endpoint)\s*="
+                r"[^&]*(?:file|gopher|dict|ftp|ldap|tftp)://",
+                re.I,
+            ),
+            "ssrf",
         ),
     ]
 
