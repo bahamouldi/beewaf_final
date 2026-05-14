@@ -1006,6 +1006,23 @@ def _is_safe_request(path: str, body: str) -> bool:
     """
     clean = (path or "").split("?")[0].rstrip("/")
 
+    # FIX v8.19: Never skip attack detection when query string contains
+    # URL-encoded HTML/control characters — these are the exact bypass vectors
+    # (<scr%09ipt>, %3Cscript%3E, etc.). A "known route" with an attack payload
+    # in its query string is NOT safe.
+    if "?" in (path or ""):
+        _qs_raw = (path or "").split("?", 1)[1]
+        _ENCODED_ATTACK = (
+            "%3c", "%3e", "%3C", "%3E",  # < >
+            "%27", "%22",                # ' "
+            "%60",                       # `
+            "%0a", "%0d", "%09",         # newline, CR, tab
+            "%00",                       # null byte
+            "%2f%2e", "%2F%2E",          # /. (path traversal)
+        )
+        if any(s in _qs_raw for s in _ENCODED_ATTACK):
+            return False  # Force full WAF scan — don't trust route registry
+
     # v8.0: Check RouteRegistry first (covers all IDTS + Kairos routes)
     try:
         from waf import route_registry

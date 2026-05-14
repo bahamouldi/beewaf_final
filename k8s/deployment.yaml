@@ -11,7 +11,7 @@ metadata:
   namespace: beewaf
   labels:
     app: beewaf
-    version: v8.18
+    version: v8.19
 spec:
   replicas: 1
   strategy:
@@ -26,7 +26,7 @@ spec:
     metadata:
       labels:
         app: beewaf
-        version: v8.18
+        version: v8.19
       annotations:
         co.elastic.logs/enabled: "true"
         co.elastic.logs/json.keys_under_root: "true"
@@ -54,7 +54,7 @@ spec:
         effect: "NoSchedule"
       containers:
       - name: beewaf
-        image: depot.dpc.com.tn:8443/dev/beewaf:V-8.18
+        image: depot.dpc.com.tn:8443/dev/beewaf:V-8.19
         imagePullPolicy: IfNotPresent
         command: ["uvicorn"]
         args: ["app.main:app", "--host", "0.0.0.0", "--port", "8000"]
