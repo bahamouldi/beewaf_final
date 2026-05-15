@@ -1,8 +1,8 @@
 # =============================================================================
 # ArgoCD — Application BeeWAF (Environnement DEV)
 # =============================================================================
-# Cette application ArgoCD surveille le repo Git des manifests et déploie
-# automatiquement les changements dans l'environnement de développement.
+# Watches GitLab DPC repo (develop branch) and auto-syncs k8s/ manifests.
+# Harbor Registry: depot.dpc.com.tn:8443/dev/beewaf
 # =============================================================================
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -13,71 +13,45 @@ metadata:
     app.kubernetes.io/name: beewaf
     app.kubernetes.io/environment: dev
     app.kubernetes.io/managed-by: argocd
-  # Annotations pour les notifications et webhooks
-  annotations:
-    notifications.argoproj.io/subscribe.on-sync-succeeded.slack: beewaf-deployments
-    notifications.argoproj.io/subscribe.on-sync-failed.slack: beewaf-alerts
-    notifications.argoproj.io/subscribe.on-health-degraded.slack: beewaf-alerts
 spec:
-  # Projet ArgoCD
-  project: beewaf-project
-  
-  # Source du code (repo Git des manifests K8s)
+  project: default
+
   source:
-    repoURL: https://github.com/votre-org/beewaf-k8s-manifests.git
+    repoURL: https://gitlab.dpc.com.tn/DPCProject/beewaf.git
     targetRevision: develop
-    path: overlays/dev
-    
-    # Utiliser Kustomize pour la gestion des overlays
-    kustomize:
-      namePrefix: dev-
-      commonLabels:
-        environment: development
-      images:
-        - docker.io/beewaf:latest
-  
-  # Destination du déploiement
+    path: k8s
+
   destination:
     server: https://kubernetes.default.svc
-    namespace: beewaf-dev
-  
-  # Stratégie de synchronisation
+    namespace: beewaf
+
   syncPolicy:
-    # Synchronisation automatique
     automated:
-      prune: true        # Supprimer les ressources obsolètes
-      selfHeal: true     # Corriger automatiquement les dérives
-      allowEmpty: false  # Ne pas permettre de sync vide
-    
-    # Options de synchronisation
+      prune: false
+      selfHeal: true
+      allowEmpty: false
     syncOptions:
-      - CreateNamespace=true
+      - CreateNamespace=false
       - PrunePropagationPolicy=foreground
-      - PruneLast=true
       - ApplyOutOfSyncOnly=true
-      - RespectIgnoreDifferences=true
-    
-    # Retry en cas d'échec
     retry:
-      limit: 5
+      limit: 3
       backoff:
-        duration: 5s
+        duration: 10s
         factor: 2
         maxDuration: 3m
-  
-  # Ignorer les différences sur certains champs
+
   ignoreDifferences:
     - group: apps
       kind: Deployment
       jsonPointers:
         - /spec/replicas
-        - /spec/template/metadata/annotations/checksum
-  
-  # Informations pour l'UI ArgoCD
+        - /spec/template/metadata/annotations/kubectl.kubernetes.io~1restartedAt
+
   info:
-    - name: 'Environment'
-      value: 'Development'
-    - name: 'Team'
-      value: 'BeeWAF Team'
-    - name: 'Contact'
-      value: 'beewaf-team@example.com'
+    - name: Environment
+      value: "Development"
+    - name: Registry
+      value: "depot.dpc.com.tn:8443/dev/beewaf"
+    - name: GitLab
+      value: "https://gitlab.dpc.com.tn/DPCProject/beewaf"

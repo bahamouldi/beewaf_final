@@ -141,10 +141,12 @@ fi
 
 # ---------- ÉTAPE 4 : BEEWAF WAF ----------
 echo ""
-echo -e "${YELLOW}[4/7] Déploiement BeeWAF (27 modules + 10K regex + ML)...${NC}"
+echo -e "${YELLOW}[4/7] Déploiement BeeWAF (9827 rules + ML ensemble)...${NC}"
+# PVC must exist BEFORE deployment (stores ML models, policy, dataset)
+kubectl apply -f k8s/pvc.yaml
 kubectl apply -f k8s/deployment.yaml
 kubectl apply -f k8s/service.yaml
-echo -e "${GREEN}  ✅ BeeWAF Deployment + Service créés${NC}"
+echo -e "${GREEN}  ✅ BeeWAF PVC + Deployment + Service créés${NC}"
 
 # ---------- ÉTAPE 5 : INGRESS ----------
 echo ""

@@ -46,12 +46,17 @@ RUN mkdir -p /app/models /app/static && \
 RUN rm -rf /var/lib/apt/lists/* /root/.cache/pip /tmp/*
 
 ENV PYTHONUNBUFFERED=1
-ENV BEEWAF_MODEL_PATH=/app/models/model.pkl
-ENV BEEWAF_ML_ENGINE_PATH=/app/models/ml_engine.pkl
+# NOTE: /app/data/ is PVC-mounted at runtime, which hides Docker image files.
+# deployment.yaml overrides these with /app/data/* paths.
+# These defaults are for standalone Docker (no PVC) — the build-time ML training
+# writes to /app/models/ which is NOT PVC-mounted and survives in the image.
+ENV BEEWAF_MODEL_PATH=/app/data/model.pkl
+ENV BEEWAF_ML_ENGINE_PATH=/app/data/ml_engine.pkl
 ENV BEEWAF_TRAIN_DATA=/app/data/train_demo.csv
-ENV BEEWAF_CSIC_DATA=/app/static/csic_database.csv
+ENV BEEWAF_CSIC_DATA=/app/data/csic_database.csv
 ENV BEEWAF_ML_DATASET_PATH=/app/data/ml_collected.jsonl
 ENV BEEWAF_ML_MODE=advanced
+ENV BEEWAF_ML_LIFECYCLE=observation
 
 EXPOSE 8000
 

@@ -60,7 +60,7 @@ spec:
     - name: Projet
       value: "BeeWAF - Web Application Firewall"
     - name: Version
-      value: "v7.2"
+      value: "v8.26"
     - name: Cluster
       value: "DPC Production (K8s v1.29)"
     - name: Namespace
