@@ -1957,6 +1957,15 @@ async def waf_middleware(request: Request, call_next):
                             )
                         except Exception:
                             pass
+                        # V-8.23: Collect evasion attack as label=1 for ML
+                        try:
+                            if ML_MODE == "advanced":
+                                ml_engine.collect_sample(
+                                    full_path, body_text, dict(request.headers), method,
+                                    label=1, reason=f"evasion-{reason}",
+                                )
+                        except Exception:
+                            pass
                         log.warning(
                             "Request blocked - evasion detected",
                             extra={
@@ -2068,6 +2077,15 @@ async def waf_middleware(request: Request, call_next):
                 response_action="blocked",
                 request_headers=dict(request.headers),
             )
+        except Exception:
+            pass
+        # V-8.23: Collect blocked request as attack sample (label=1) for ML training
+        try:
+            if ML_MODE == "advanced":
+                ml_engine.collect_sample(
+                    full_path, body_text, dict(request.headers), method,
+                    label=1, reason=reason,
+                )
         except Exception:
             pass
         log.warning(
