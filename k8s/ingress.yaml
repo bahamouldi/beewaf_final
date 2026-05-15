@@ -21,7 +21,7 @@ spec:
   tls:
   - hosts:
     - beewaf.dpc.com.tn
-    secretName: beewaf-tls-secret
+    secretName: beewaf-tls
   rules:
   - host: beewaf.dpc.com.tn
     http:
