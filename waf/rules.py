@@ -1473,7 +1473,11 @@ def check_regex_rules(
     # (host_header, effective_allow, path_clean, is_allowed already computed above)
 
     if is_allowed:
-        pass  # let COMPILED_RULES run (was: return False, None — bypassed all attacks)
+        # WAF internal management paths: skip COMPILED_RULES entirely
+        # (protected by their own API-key auth, not regex rules)
+        if path_clean.startswith("/fp-dashboard"):
+            return False, None
+        pass  # Other allowed paths still run COMPILED_RULES
     elif _is_safe_request(path, body):
         return False, None
 
