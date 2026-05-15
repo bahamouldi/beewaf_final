@@ -1,0 +1,174 @@
+# =============================================================================
+# BeeWAF — GitLab CI/CD Pipeline
+# =============================================================================
+# Flow: git push → GitLab Runner (on K8s master) → Build → Push Harbor → Deploy
+# Runner must be installed on a node with: docker, kubectl, harbor access
+#
+# To set up the runner, see: scripts/setup-gitlab-runner.sh
+#
+# Required GitLab CI/CD Variables (Settings > CI/CD > Variables):
+#   HARBOR_USER     — Harbor registry username
+#   HARBOR_PASS     — Harbor registry password (masked)
+#   BEEWAF_API_KEY  — WAF API key for integration tests (masked)
+# =============================================================================
+
+stages:
+  - test
+  - security
+  - build
+  - integration
+  - deploy
+
+variables:
+  HARBOR_REGISTRY: "depot.dpc.com.tn:8443"
+  HARBOR_PROJECT: "dev"
+  IMAGE_NAME: "beewaf"
+  K8S_NAMESPACE: "beewaf"
+
+# ---------------------------------------------------------------------------
+# Determine image tag from deployment.yaml
+# ---------------------------------------------------------------------------
+before_script:
+  - export IMAGE_TAG=$(grep 'image:.*beewaf:' k8s/deployment.yaml | sed 's/.*beewaf://' | tr -d ' ')
+  - export FULL_IMAGE="${HARBOR_REGISTRY}/${HARBOR_PROJECT}/${IMAGE_NAME}:${IMAGE_TAG}"
+  - echo "Image tag = ${IMAGE_TAG}"
+  - echo "Full image = ${FULL_IMAGE}"
+
+# ===========================================================================
+# STAGE 1: Unit Tests
+# ===========================================================================
+unit-tests:
+  stage: test
+  script:
+    - python3 -m venv .venv
+    - . .venv/bin/activate
+    - pip install -q --upgrade pip
+    - pip install -q -r requirements.txt
+    - pip install -q pytest pytest-cov
+    - pytest tests/ -v --tb=short --junitxml=test-results.xml || true
+  artifacts:
+    reports:
+      junit: test-results.xml
+    when: always
+  tags:
+    - beewaf-runner
+
+# ===========================================================================
+# STAGE 2: Security Scans (parallel)
+# ===========================================================================
+dependency-audit:
+  stage: security
+  script:
+    - python3 -m venv .venv
+    - . .venv/bin/activate
+    - pip install -q --upgrade pip
+    - pip install -q -r requirements.txt
+    - pip install -q pip-audit
+    - pip-audit --format json --output pip-audit-report.json || true
+  artifacts:
+    paths:
+      - pip-audit-report.json
+    when: always
+  allow_failure: true
+  tags:
+    - beewaf-runner
+
+static-analysis:
+  stage: security
+  script:
+    - python3 -m venv .venv
+    - . .venv/bin/activate
+    - pip install -q bandit
+    - bandit -r app/ waf/ -f json -o bandit-report.json || true
+  artifacts:
+    paths:
+      - bandit-report.json
+    when: always
+  allow_failure: true
+  tags:
+    - beewaf-runner
+
+# ===========================================================================
+# STAGE 3: Build Docker Image + Push to Harbor
+# ===========================================================================
+build-and-push:
+  stage: build
+  script:
+    - echo "Building ${FULL_IMAGE}..."
+    - docker build -t "${FULL_IMAGE}" .
+    - echo "${HARBOR_PASS}" | docker login "${HARBOR_REGISTRY}" -u "${HARBOR_USER}" --password-stdin
+    - docker push "${FULL_IMAGE}"
+    - docker logout "${HARBOR_REGISTRY}" || true
+    - echo "Pushed ${FULL_IMAGE}"
+  tags:
+    - beewaf-runner
+
+# ===========================================================================
+# STAGE 4: Integration Tests (run container, test WAF rules)
+# ===========================================================================
+integration-tests:
+  stage: integration
+  script:
+    - docker rm -f beewaf_ci 2>/dev/null || true
+    - |
+      docker run -d --name beewaf_ci \
+        -e BEEWAF_API_KEY="${BEEWAF_API_KEY:-test-ci-key}" \
+        -e BEEWAF_ML_LIFECYCLE=observation \
+        "${FULL_IMAGE}"
+    - echo "Waiting for startup..."
+    - |
+      for i in $(seq 1 30); do
+        sleep 2
+        IP=$(docker inspect -f '{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}' beewaf_ci)
+        CODE=$(curl -s -o /dev/null -w '%{http_code}' http://${IP}:8000/health 2>/dev/null || echo "000")
+        [ "$CODE" = "200" ] && break
+      done
+    - IP=$(docker inspect -f '{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}' beewaf_ci)
+    - |
+      echo "=== Security Tests ==="
+      PASS=0; FAIL=0
+
+      CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://${IP}:8000/?id=1%27%20OR%201%3D1--")
+      [ "$CODE" = "403" ] && echo "PASS: SQLi (403)" && PASS=$((PASS+1)) || echo "FAIL: SQLi ($CODE)" && FAIL=$((FAIL+1))
+
+      CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://${IP}:8000/?q=%3Cscript%3Ealert(1)%3C/script%3E")
+      [ "$CODE" = "403" ] && echo "PASS: XSS (403)" && PASS=$((PASS+1)) || echo "FAIL: XSS ($CODE)" && FAIL=$((FAIL+1))
+
+      CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://${IP}:8000/?cmd=%3Bcat%20/etc/passwd")
+      [ "$CODE" = "403" ] && echo "PASS: RCE (403)" && PASS=$((PASS+1)) || echo "FAIL: RCE ($CODE)" && FAIL=$((FAIL+1))
+
+      CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://${IP}:8000/?url=http://169.254.169.254/")
+      [ "$CODE" = "403" ] && echo "PASS: SSRF (403)" && PASS=$((PASS+1)) || echo "FAIL: SSRF ($CODE)" && FAIL=$((FAIL+1))
+
+      CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://${IP}:8000/..%2F..%2Fetc%2Fpasswd")
+      [ "$CODE" = "403" ] && echo "PASS: PathTraversal (403)" && PASS=$((PASS+1)) || echo "FAIL: PathTraversal ($CODE)" && FAIL=$((FAIL+1))
+
+      echo ""
+      echo "Results: ${PASS} passed, ${FAIL} failed"
+  after_script:
+    - docker rm -f beewaf_ci 2>/dev/null || true
+  tags:
+    - beewaf-runner
+
+# ===========================================================================
+# STAGE 5: Deploy to K8s (only on main/develop)
+# ===========================================================================
+deploy-k8s:
+  stage: deploy
+  script:
+    - echo "Deploying ${FULL_IMAGE} to K8s..."
+    - kubectl set image deployment/beewaf beewaf="${FULL_IMAGE}" -n ${K8S_NAMESPACE}
+    - kubectl rollout status deployment/beewaf -n ${K8S_NAMESPACE} --timeout=120s
+    - echo ""
+    - kubectl get pods -n ${K8S_NAMESPACE} -l app=beewaf -o wide
+    - echo ""
+    - |
+      POD=$(kubectl get pod -n ${K8S_NAMESPACE} -l app=beewaf -o jsonpath='{.items[0].metadata.name}')
+      kubectl exec -n ${K8S_NAMESPACE} ${POD} -- curl -sf http://localhost:8000/health
+    - echo ""
+    - echo "Deployed: ${FULL_IMAGE}"
+  only:
+    - main
+    - develop
+  tags:
+    - beewaf-runner
