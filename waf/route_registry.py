@@ -403,12 +403,14 @@ class RouteRegistry:
                             # FIX: Double-check — don't allow severe categories
                             if reason in _SOFT_FP_CATEGORIES:
                                 return True
-                        # Upload endpoints: ignore ALL regex blocks (CSV/lot data)
+                        # Upload endpoints: ignore only soft FP categories (CSV/lot data)
+                        # FIX v8.26: do NOT bypass severe categories (SQLi, XSS, RCE, etc.)
                         if exc.exc_type == "upload_endpoint" or (
                             exc.exc_type == "backend_paths"
                             and clean_path in self._upload_endpoints
                         ):
-                            return True
+                            if reason in _SOFT_FP_CATEGORIES:
+                                return True
 
             # Also check if the path is a known route
             # FIX v8.14: Only bypass for explicit soft FP categories (decorative/formatting)

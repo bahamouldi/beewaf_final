@@ -491,6 +491,8 @@ class AutoAllowlistEngine:
                     name=f"Auto-Allow: {entry.path}",
                     scope_type="url_wildcard",
                     scope_value=entry.path + "*",
+                    # FIX v8.26: use safe filter — never bypass SQLi/XSS/RCE
+                    signature_filter=fp_manager.SAFE_AUTO_SIGNATURE_FILTER,
                     description=f"Auto-generated from auto-discovery for {host}",
                     auto_approve=True,
                     source="auto-allowlist",

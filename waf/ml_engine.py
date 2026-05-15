@@ -1171,7 +1171,7 @@ class BeeWAFMLEngine:
     # ── Model persistence ─────────────────────────────────────────────────────
 
     def save(self, path: str) -> bool:
-        """Save all models to disk."""
+        """Save all models to disk (atomic write to prevent corruption)."""
         try:
             dir_ = os.path.dirname(path)
             if dir_:
@@ -1191,15 +1191,27 @@ class BeeWAFMLEngine:
                 'X_baseline': self._X_baseline,
                 'y_baseline': self._y_baseline,
             }
+            # FIX v8.26: Atomic write — write to .tmp then os.replace() to prevent
+            # corruption if the process crashes mid-serialization.
+            tmp_path = path + ".tmp"
             if joblib is not None:
-                joblib.dump(data, path)
+                joblib.dump(data, tmp_path)
             else:
-                with open(path, 'wb') as f:
+                with open(tmp_path, 'wb') as f:
                     pickle.dump(data, f)
+                    f.flush()
+                    os.fsync(f.fileno())
+            os.replace(tmp_path, path)
             log.info(f"Models saved to {path}")
             return True
         except Exception as e:
             log.error(f"Failed to save models: {e}")
+            # Clean up temp file if it exists
+            try:
+                if os.path.exists(path + ".tmp"):
+                    os.unlink(path + ".tmp")
+            except OSError:
+                pass
             return False
     
     def load(self, path: str) -> bool:

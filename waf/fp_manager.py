@@ -78,6 +78,33 @@ SCOPE_COOKIE = "cookie"
 SCOPE_IP = "ip"
 SCOPE_METHOD = "method"
 
+# FIX v8.26: Safe signature categories for auto-generated exceptions.
+# Only these benign/decorative categories can be bypassed by learned/auto exceptions.
+# Severe categories (SQLi, XSS, RCE, etc.) are NEVER bypassed automatically.
+SAFE_AUTO_SIGNATURE_FILTER = [
+    "regex-date-format",
+    "regex-email-pattern",
+    "regex-hex-color",
+    "regex-uuid",
+    "regex-base64",
+    "regex-json-string",
+    "regex-css-color",
+    "regex-positive-integer",
+    "regex-float-number",
+    "regex-url-path",
+    "regex-idor_access",
+    "regex-BUSINESS_LOGIC_V5",
+    "regex-BUSINESS_LOGIC",
+    "regex-hpp_mega",
+    "regex-business_logic",
+    "regex-business_logic_v5",
+    "regex-secrets_detection",
+    "regex-session_auth_mega",
+    "regex-db_protocol_attacks",
+    "regex-regex_attacks",
+    "regex-inject_misc",
+]
+
 VIOLATION_TYPES = [
     "sqli",
     "xss",
@@ -252,7 +279,10 @@ class PolicyException:
     ) -> bool:
         if not self.is_active():
             return False
-        if self.signature_filter and reason not in self.signature_filter:
+        # FIX v8.26: empty signature_filter must NOT bypass all rules.
+        # If the list is empty, no signatures are whitelisted → exception does not match.
+        # Only exceptions with an explicit non-empty filter can bypass specific rules.
+        if not self.signature_filter or reason not in self.signature_filter:
             return False
         if self.violation_type_filter:
             matched_vt = False
@@ -1281,6 +1311,8 @@ class PolicyManager:
                     name=f"Auto-learned: {le.entity_value}",
                     scope_type=SCOPE_URL,
                     scope_value=le.entity_value,
+                    # FIX v8.26: use safe filter — never bypass SQLi/XSS/RCE
+                    signature_filter=SAFE_AUTO_SIGNATURE_FILTER,
                     description=f"Auto-learned from traffic (hits={le.hit_count}, confidence={le.confidence:.2f})",
                     auto_approve=True,
                     source="policy_builder",

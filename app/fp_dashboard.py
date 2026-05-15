@@ -291,6 +291,7 @@ Auto-detects ALL projects in <code>/opt/beewaf-projects/</code> (Java Spring Boo
 <script>
 const API='/fp-dashboard/api';
 let _sigFilter='all',_vioFilter='all';
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
 function showTab(t){document.querySelectorAll('.tab-content').forEach(e=>e.classList.remove('active'));document.querySelectorAll('.nav a').forEach(e=>e.classList.remove('active'));document.getElementById('tab-'+t).classList.add('active');document.getElementById('nav-'+t).classList.add('active');loadTab(t)}
 async function api(p,method,body){const headers={'X-FP-API-Key':window.BEEWAF_FP_API_KEY||''};if(method)headers['Content-Type']='application/json';const o={method:method||'GET',headers,body:body?JSON.stringify(body):undefined};const r=await fetch(API+p,o);if(r.status===401||r.status===403){if(confirm('Auth failed ('+r.status+'). Reset API key and reload?')){window.beewafResetKey()}return{}}return r.json()}
 function fmtTime(ts){if(!ts)return'-';const d=new Date(ts*1000);return d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+' '+d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})}
@@ -325,7 +326,7 @@ const hc=document.getElementById('hourly-chart');const hd=d.hourly_distribution|
 for(const[h,c]of Object.entries(hd)){hhtml+=`<div style="flex:1;display:flex;flex-direction:column;align-items:center"><div class="chart-bar" style="height:${c/maxH*100}%" title="${c}"></div><div class="chart-label">${h}</div></div>`}
 hc.innerHTML=hhtml||'<div class="empty">No data</div>';
 const tr=document.getElementById('top-reasons');let thtml='<table><thead><tr><th>Reason</th><th>Hits</th></tr></thead><tbody>';
-for(const r of d.top_reasons||[]){thtml+=`<tr><td><span class="tag">${r.reason}</span></td><td>${r.hits}</td></tr>`}
+for(const r of d.top_reasons||[]){thtml+=`<tr><td><span class="tag">${esc(r.reason)}</span></td><td>${r.hits}</td></tr>`}
 thtml+='</tbody></table>';tr.innerHTML=thtml}
 
 async function setMode(m){await api('/policy/mode','PUT',{mode:m});loadPolicy()}
@@ -335,10 +336,10 @@ const d=await api('/signatures?limit=100&mode='+(_sigFilter==='all'?'':_sigFilte
 const q=(document.getElementById('sig-search')||{}).value||'';
 let h='';
 for(const s of d){if(q&&!s.signature_id.includes(q)&&!s.name.includes(q))continue;
-h+=`<tr><td><span class="tag">${s.signature_id}</span> ${s.name}</td><td>${s.category||'-'}</td><td>${modeBadge(s.mode)}</td><td>${sevBadge(s.severity)}</td><td>${s.hit_count}</td><td>${fpBadge(s.fp_rate)}</td><td>${(s.confidence*100).toFixed(0)}%</td><td class="actions">
-${s.mode==='staging'?`<button class="btn btn-sm btn-success" onclick="setSigMode('${s.signature_id}','enabled')">Enable</button>`:''}
-${s.mode==='enabled'?`<button class="btn btn-sm" onclick="setSigMode('${s.signature_id}','staging')">Stage</button><button class="btn btn-sm btn-danger" onclick="setSigMode('${s.signature_id}','disabled')">Disable</button>`:''}
-${s.mode==='disabled'?`<button class="btn btn-sm btn-success" onclick="setSigMode('${s.signature_id}','enabled')">Enable</button>`:''}
+h+=`<tr><td><span class="tag">${esc(s.signature_id)}</span> ${esc(s.name)}</td><td>${esc(s.category)||'-'}</td><td>${modeBadge(s.mode)}</td><td>${sevBadge(s.severity)}</td><td>${s.hit_count}</td><td>${fpBadge(s.fp_rate)}</td><td>${(s.confidence*100).toFixed(0)}%</td><td class="actions">
+${s.mode==='staging'?`<button class="btn btn-sm btn-success" onclick="setSigMode('${esc(s.signature_id)}','enabled')">Enable</button>`:''}
+${s.mode==='enabled'?`<button class="btn btn-sm" onclick="setSigMode('${esc(s.signature_id)}','staging')">Stage</button><button class="btn btn-sm btn-danger" onclick="setSigMode('${esc(s.signature_id)}','disabled')">Disable</button>`:''}
+${s.mode==='disabled'?`<button class="btn btn-sm btn-success" onclick="setSigMode('${esc(s.signature_id)}','enabled')">Enable</button>`:''}
 </td></tr>`}
 document.querySelector('#sig-table tbody').innerHTML=h||'<tr><td colspan="8" class="empty">No signatures</td></tr>'}
 
@@ -347,8 +348,8 @@ async function setSigMode(id,mode){await api('/signatures/'+id+'/mode','PUT',{mo
 async function loadExceptions(){
 const d=await api('/exceptions');
 let h='';
-for(const e of d){const scope=e.scope_type+': '+e.scope_value+(e.scope_method?' ['+e.scope_method+']':'');
-h+=`<tr><td>${e.name}</td><td><span class="tag">${scope}</span></td><td>${e.signature_filter&&e.signature_filter.length?e.signature_filter.map(s=>'<span class="tag">'+s+'</span>').join(' '):'All'}</td><td>${statusBadge(e.status)}</td><td>${e.hit_count}</td><td>${e.expires_in?fmtDur(e.expires_in):(e.expires_at?'Expired':'Never')}</td><td>${e.source==='policy_builder'?'<span class="badge badge-staging">Auto</span>':'Manual'}</td><td class="actions">
+for(const e of d){const scope=esc(e.scope_type)+': '+esc(e.scope_value)+(e.scope_method?' ['+esc(e.scope_method)+']':'');
+h+=`<tr><td>${esc(e.name)}</td><td><span class="tag">${scope}</span></td><td>${e.signature_filter&&e.signature_filter.length?e.signature_filter.map(s=>'<span class="tag">'+esc(s)+'</span>').join(' '):'All'}</td><td>${statusBadge(e.status)}</td><td>${e.hit_count}</td><td>${e.expires_in?fmtDur(e.expires_in):(e.expires_at?'Expired':'Never')}</td><td>${e.source==='policy_builder'?'<span class="badge badge-staging">Auto</span>':'Manual'}</td><td class="actions">
 ${e.status==='pending'?`<button class="btn btn-sm btn-success" onclick="approveExc('${e.exception_id}')">Approve</button><button class="btn btn-sm btn-danger" onclick="rejectExc('${e.exception_id}')">Reject</button>`:''}
 <button class="btn btn-sm btn-danger" onclick="deleteExc('${e.exception_id}')">Delete</button></td></tr>`}
 document.querySelector('#exc-table tbody').innerHTML=h||'<tr><td colspan="8" class="empty">No exceptions</td></tr>'}
@@ -364,7 +365,7 @@ let h='';
 for(const v of d){const act=v.feedback==='undecided'?
 `<button class="btn btn-sm btn-danger" onclick="markFP('${v.violation_id}')">FP</button><button class="btn btn-sm btn-success" onclick="markAttack('${v.violation_id}')">Attack</button>`:
 fbBadge(v.feedback);
-h+=`<tr><td>${fmtTime(v.timestamp)}</td><td>${v.client_ip}</td><td>${v.method}</td><td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${v.url}</td><td><span class="tag">${v.reason}</span></td><td>${v.violation_type}</td><td>${sevBadge(v.severity)}</td><td>${act}</td></tr>`}
+h+=`<tr><td>${fmtTime(v.timestamp)}</td><td>${esc(v.client_ip)}</td><td>${esc(v.method)}</td><td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(v.url)}</td><td><span class="tag">${esc(v.reason)}</span></td><td>${esc(v.violation_type)}</td><td>${sevBadge(v.severity)}</td><td>${act}</td></tr>`}
 document.querySelector('#vio-table tbody').innerHTML=h||'<tr><td colspan="9" class="empty">No violations</td></tr>'}
 
 async function markFP(id){await api('/violations/'+id+'/feedback','POST',{feedback:'false_positive',feedback_by:'dashboard'});loadViolations()}
@@ -383,9 +384,9 @@ async function setBlocking(vt,field,val){const d={};d[field]=val;await api('/blo
 
 async function loadIPs(){
 const trusted=await api('/trusted-ips');const disallowed=await api('/disallowed-ips');
-let th='';for(const t of trusted){th+=`<tr><td>${t.ip_address}</td><td>${t.description||'-'}</td><td>${t.added_by}</td><td>${t.is_active?'<span class="badge badge-enabled">Active</span>':'<span class="badge badge-disabled">Expired</span>'}</td><td><button class="btn btn-sm btn-danger" onclick="removeTrusted('${t.ip_address}')">Remove</button></td></tr>`}
+let th='';for(const t of trusted){th+=`<tr><td>${esc(t.ip_address)}</td><td>${esc(t.description)||'-'}</td><td>${esc(t.added_by)}</td><td>${t.is_active?'<span class="badge badge-enabled">Active</span>':'<span class="badge badge-disabled">Expired</span>'}</td><td><button class="btn btn-sm btn-danger" onclick="removeTrusted('${esc(t.ip_address)}')">Remove</button></td></tr>`}
 document.querySelector('#trusted-table tbody').innerHTML=th||'<tr><td colspan="5" class="empty">No trusted IPs</td></tr>';
-let dh='';for(const d of disallowed){dh+=`<tr><td>${d.ip_address}</td><td>${d.description||'-'}</td><td>${d.added_by}</td><td>${d.is_active?'<span class="badge badge-fp">Blocked</span>':'<span class="badge badge-disabled">Expired</span>'}</td><td><button class="btn btn-sm btn-danger" onclick="removeDisallowed('${d.ip_address}')">Remove</button></td></tr>`}
+let dh='';for(const d of disallowed){dh+=`<tr><td>${esc(d.ip_address)}</td><td>${esc(d.description)||'-'}</td><td>${esc(d.added_by)}</td><td>${d.is_active?'<span class="badge badge-fp">Blocked</span>':'<span class="badge badge-disabled">Expired</span>'}</td><td><button class="btn btn-sm btn-danger" onclick="removeDisallowed('${esc(d.ip_address)}')">Remove</button></td></tr>`}
 document.querySelector('#disallowed-table tbody').innerHTML=dh||'<tr><td colspan="5" class="empty">No disallowed IPs</td></tr>'}
 
 async function removeTrusted(ip){await api('/trusted-ips/'+ip,'DELETE');loadIPs()}
@@ -394,7 +395,7 @@ async function removeDisallowed(ip){await api('/disallowed-ips/'+ip,'DELETE');lo
 async function loadLearning(){
 const d=await api('/learning-suggestions');
 let h='';
-for(const s of d){h+=`<tr><td>${s.entity_value}</td><td>${s.entity_type}</td><td>${s.hit_count}</td><td>${s.is_stable?'<span class="badge badge-enabled">Yes</span>':'<span class="badge badge-staging">No</span>'}</td><td>${(s.confidence*100).toFixed(0)}%</td><td>${s.suggestion_type}</td><td><button class="btn btn-sm btn-success" onclick="acceptLearning('${s.entity_type}:${s.entity_value}')">Accept</button></td></tr>`}
+for(const s of d){h+=`<tr><td>${esc(s.entity_value)}</td><td>${esc(s.entity_type)}</td><td>${s.hit_count}</td><td>${s.is_stable?'<span class="badge badge-enabled">Yes</span>':'<span class="badge badge-staging">No</span>'}</td><td>${(s.confidence*100).toFixed(0)}%</td><td>${esc(s.suggestion_type)}</td><td><button class="btn btn-sm btn-success" onclick="acceptLearning('${esc(s.entity_type)}:${esc(s.entity_value)}')">Accept</button></td></tr>`}
 document.querySelector('#learning-table tbody').innerHTML=h||'<tr><td colspan="7" class="empty">No learning suggestions yet</td></tr>'}
 
 async function acceptLearning(key){await api('/learning-suggestions/'+encodeURIComponent(key)+'/accept','POST');loadLearning()}
@@ -407,9 +408,9 @@ document.getElementById('autotune-config').innerHTML=`<div style="display:grid;g
 <div class="form-group"><label>Min Samples</label><input type="number" id="at-min-samples" value="${c.min_samples}" min="10"></div>
 <div class="form-group"><label>Cooldown (hours)</label><input type="number" id="at-cooldown" value="${c.adjustment_cooldown_hours}" min="1"></div>
 </div><button class="btn btn-primary" style="margin-top:10px" onclick="saveAutoTune()">Save</button>`;
-let th='';for(const[r,t]of Object.entries(d.threshold_overrides||{})){th+=`<tr><td><span class="tag">${r}</span></td><td>${t.toFixed(3)}</td><td><button class="btn btn-sm btn-danger" onclick="removeThreshold('${r}')">Remove</button></td></tr>`}
+let th='';for(const[r,t]of Object.entries(d.threshold_overrides||{})){th+=`<tr><td><span class="tag">${esc(r)}</span></td><td>${t.toFixed(3)}</td><td><button class="btn btn-sm btn-danger" onclick="removeThreshold('${esc(r)}')">Remove</button></td></tr>`}
 document.querySelector('#threshold-table tbody').innerHTML=th||'<tr><td colspan="3" class="empty">No overrides</td></tr>';
-let hh='';for(const a of(d.history||[])){hh+=`<tr><td>${fmtTime(a.timestamp)}</td><td><span class="tag">${a.reason}</span></td><td>${a.old_value.toFixed(3)}</td><td>${a.new_value.toFixed(3)}</td><td style="max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${a.trigger}</td></tr>`}
+let hh='';for(const a of(d.history||[])){hh+=`<tr><td>${fmtTime(a.timestamp)}</td><td><span class="tag">${esc(a.reason)}</span></td><td>${a.old_value.toFixed(3)}</td><td>${a.new_value.toFixed(3)}</td><td style="max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.trigger)}</td></tr>`}
 document.querySelector('#tuning-history-table tbody').innerHTML=hh||'<tr><td colspan="5" class="empty">No adjustments</td></tr>'}
 
 async function saveAutoTune(){const d={enabled:document.getElementById('at-enabled').value==='true',target_fp_rate:parseFloat(document.getElementById('at-target').value),min_samples:parseInt(document.getElementById('at-min-samples').value),adjustment_cooldown_hours:parseInt(document.getElementById('at-cooldown').value)};await api('/auto-tune/config','PUT',d);loadAutoTune()}
@@ -425,7 +426,7 @@ if(type==='exception'){m.innerHTML=`<h3>New Exception</h3>
 <div class="form-group"><label>Scope Type</label><select id="exc-scope"><option value="url">URL (exact)</option><option value="url_wildcard">URL Wildcard</option><option value="parameter">Parameter</option><option value="header">Header</option><option value="cookie">Cookie</option><option value="ip">IP Address</option><option value="method">HTTP Method</option><option value="global">Global</option></select></div>
 <div class="form-group"><label>Scope Value</label><input id="exc-value" placeholder="e.g. /api/chantiers or 10.0.0.1"><div class="hint">For URL Wildcard use * e.g. /api/QuarentineMP/*</div></div>
 <div class="form-group"><label>HTTP Method Filter (optional)</label><select id="exc-method"><option value="">Any</option><option value="GET">GET</option><option value="POST">POST</option><option value="PUT">PUT</option><option value="DELETE">DELETE</option></select></div>
-<div class="form-group"><label>Signature Filter (comma-separated, empty=all)</label><input id="exc-sigs" placeholder="e.g. regex-rce,regex-sqli"></div>
+<div class="form-group"><label>Signature Filter (comma-separated, required)</label><input id="exc-sigs" placeholder="e.g. regex-business_logic,regex-idor_access"><div class="hint">Specify which signatures this exception bypasses. Empty = no bypass.</div></div>
 <div class="form-group"><label>Expires in (hours, 0=never)</label><input id="exc-expires" type="number" value="0" min="0"></div>
 <div class="form-group"><label>Description</label><textarea id="exc-desc"></textarea></div>
 <div class="form-group"><label><input type="checkbox" id="exc-auto" checked> Auto-approve</label></div>
