@@ -138,6 +138,11 @@ pipeline {
         // =====================================================================
         // STAGE 4: Integration Tests (WAF Security Validation)
         // =====================================================================
+        // NOTE: Jenkins runs inside a Docker container with the Docker socket
+        // mounted. When we launch beewaf_ci, port mapping (-p) binds to the
+        // Kali HOST, not to the Jenkins container. So we use "docker exec"
+        // to run curl INSIDE the beewaf_ci container (localhost:8000).
+        // =====================================================================
         stage('Integration Tests') {
             steps {
                 sh """
@@ -147,17 +152,16 @@ pipeline {
                     echo "=== Starting BeeWAF test container ==="
                     docker rm -f beewaf_ci 2>/dev/null || true
                     docker run -d --name beewaf_ci \
-                        -p ${TEST_PORT}:8000 \
                         -e BEEWAF_API_KEY=${CI_API_KEY} \
                         -e BEEWAF_ML_MODE=advanced \
                         -e BEEWAF_ML_LIFECYCLE=observation \
                         ${env.FULL_IMAGE}
 
-                    echo "Waiting for BeeWAF startup (max 60s)..."
+                    echo "Waiting for BeeWAF startup (max 90s)..."
                     HEALTHY=false
-                    for i in \$(seq 1 30); do
+                    for i in \$(seq 1 45); do
                         sleep 2
-                        HTTP=\$(curl -s -o /dev/null -w '%{http_code}' http://localhost:${TEST_PORT}/health 2>/dev/null)
+                        HTTP=\$(docker exec beewaf_ci curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/health 2>/dev/null)
                         if [ "\$HTTP" = "200" ]; then
                             HEALTHY=true
                             echo "  Health check OK after \$((i*2))s"
@@ -180,14 +184,15 @@ pipeline {
                     PASS=0
                     FAIL=0
                     TOTAL=0
-                    BASE="http://localhost:${TEST_PORT}"
+                    BASE="http://localhost:8000"
 
+                    # run_test: uses docker exec to curl inside beewaf_ci
                     run_test() {
                         local NAME="\$1"
                         local URL="\$2"
                         local EXPECT="\$3"
                         TOTAL=\$((TOTAL+1))
-                        CODE=\$(curl -s -o /dev/null -w '%{http_code}' "\$URL" 2>/dev/null)
+                        CODE=\$(docker exec beewaf_ci curl -s -o /dev/null -w '%{http_code}' "\$URL" 2>/dev/null)
                         if [ "\$CODE" = "\$EXPECT" ]; then
                             echo "  PASS: \$NAME (\$CODE)"
                             PASS=\$((PASS+1))
@@ -218,7 +223,7 @@ pipeline {
                     run_test "Dashboard API (no auth)"   "\$BASE/fp-dashboard/api/policy"                           "401"
 
                     # Dashboard API with header auth
-                    CODE=\$(curl -s -o /dev/null -w '%{http_code}' -H "X-FP-API-Key: ${CI_API_KEY}" "\$BASE/fp-dashboard/api/violation-stats" 2>/dev/null)
+                    CODE=\$(docker exec beewaf_ci curl -s -o /dev/null -w '%{http_code}' -H "X-FP-API-Key: ${CI_API_KEY}" "\$BASE/fp-dashboard/api/violation-stats" 2>/dev/null)
                     TOTAL=\$((TOTAL+1))
                     if [ "\$CODE" = "200" ]; then
                         echo "  PASS: Dashboard API with header (\$CODE)"
@@ -229,7 +234,7 @@ pipeline {
                     fi
 
                     # ML Engine status
-                    CODE=\$(curl -s -o /dev/null -w '%{http_code}' -H "X-FP-API-Key: ${CI_API_KEY}" "\$BASE/fp-dashboard/api/ml/status" 2>/dev/null)
+                    CODE=\$(docker exec beewaf_ci curl -s -o /dev/null -w '%{http_code}' -H "X-FP-API-Key: ${CI_API_KEY}" "\$BASE/fp-dashboard/api/ml/status" 2>/dev/null)
                     TOTAL=\$((TOTAL+1))
                     if [ "\$CODE" = "200" ]; then
                         echo "  PASS: ML Engine status API (\$CODE)"
