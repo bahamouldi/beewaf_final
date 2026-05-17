@@ -1,15 +1,17 @@
 # =============================================================================
-# BeeWAF — GitLab CI/CD Pipeline
+# BeeWAF — GitLab CI/CD Pipeline Complet
 # =============================================================================
-# Flow: git push → GitLab Runner (on K8s master) → Build → Push Harbor → Deploy
-# Runner must be installed on a node with: docker, kubectl, harbor access
+# Flow: git push → GitLab Runner → Test → Build → Push Harbor → ArgoCD Sync → Verify
 #
-# To set up the runner, see: scripts/setup-gitlab-runner.sh
+# Runner: shell executor sur K8s master (docker + kubectl + curl)
+# Setup: scripts/setup-gitlab-runner.sh
 #
 # Required GitLab CI/CD Variables (Settings > CI/CD > Variables):
-#   HARBOR_USER     — Harbor registry username
-#   HARBOR_PASS     — Harbor registry password (masked)
-#   BEEWAF_API_KEY  — WAF API key for integration tests (masked)
+#   HARBOR_USER      — Harbor registry username
+#   HARBOR_PASS      — Harbor registry password (masked)
+#   BEEWAF_API_KEY   — WAF API key for integration tests (masked)
+#   ARGOCD_USER      — ArgoCD username (default: admin)
+#   ARGOCD_PASS      — ArgoCD password (masked)
 # =============================================================================
 
 stages:
@@ -18,12 +20,16 @@ stages:
   - build
   - integration
   - deploy
+  - verify
 
 variables:
   HARBOR_REGISTRY: "depot.dpc.com.tn:8443"
   HARBOR_PROJECT: "dev"
   IMAGE_NAME: "beewaf"
   K8S_NAMESPACE: "beewaf"
+  ARGOCD_SERVER: "https://argocd.dpc.com.tn"
+  ARGOCD_APP_NAME: "beewaf"
+  BEEWAF_PROD_URL: "https://beewaf.dpc.com.tn"
 
 # ---------------------------------------------------------------------------
 # Determine image tag from deployment.yaml
@@ -31,12 +37,36 @@ variables:
 before_script:
   - export IMAGE_TAG=$(grep 'image:.*beewaf:' k8s/deployment.yaml | sed 's/.*beewaf://' | tr -d ' ')
   - export FULL_IMAGE="${HARBOR_REGISTRY}/${HARBOR_PROJECT}/${IMAGE_NAME}:${IMAGE_TAG}"
-  - echo "Image tag = ${IMAGE_TAG}"
+  - echo "=== BeeWAF Pipeline ==="
+  - echo "Image tag  = ${IMAGE_TAG}"
   - echo "Full image = ${FULL_IMAGE}"
+  - echo "========================"
 
 # ===========================================================================
-# STAGE 1: Unit Tests
+# STAGE 1: Code Quality + Unit Tests
 # ===========================================================================
+code-quality:
+  stage: test
+  script:
+    - echo "=== Python Syntax Check ==="
+    - |
+      ERRORS=0
+      for f in app/main.py app/fp_dashboard.py waf/rules.py waf/fp_manager.py waf/ml_engine.py waf/route_registry.py waf/auto_allowlist.py; do
+        if python3 -m py_compile "$f" 2>/dev/null; then
+          echo "  OK: $f"
+        else
+          echo "  FAIL: $f"
+          ERRORS=$((ERRORS+1))
+        fi
+      done
+      if [ $ERRORS -gt 0 ]; then
+        echo "FATAL: $ERRORS file(s) failed syntax check"
+        exit 1
+      fi
+      echo "All core modules compile OK"
+  tags:
+    - beewaf-runner
+
 unit-tests:
   stage: test
   script:
@@ -95,9 +125,10 @@ build-and-push:
   stage: build
   script:
     - echo "Building ${FULL_IMAGE}..."
-    - docker build -t "${FULL_IMAGE}" .
+    - docker build --no-cache -t "${FULL_IMAGE}" -t "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/${IMAGE_NAME}:latest" .
     - echo "${HARBOR_PASS}" | docker login "${HARBOR_REGISTRY}" -u "${HARBOR_USER}" --password-stdin
     - docker push "${FULL_IMAGE}"
+    - docker push "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/${IMAGE_NAME}:latest"
     - docker logout "${HARBOR_REGISTRY}" || true
     - echo "Pushed ${FULL_IMAGE}"
   tags:
@@ -112,61 +143,225 @@ integration-tests:
     - docker rm -f beewaf_ci 2>/dev/null || true
     - |
       docker run -d --name beewaf_ci \
+        -p 18765:8000 \
         -e BEEWAF_API_KEY="${BEEWAF_API_KEY:-test-ci-key}" \
+        -e BEEWAF_ML_MODE=advanced \
         -e BEEWAF_ML_LIFECYCLE=observation \
         "${FULL_IMAGE}"
-    - echo "Waiting for startup..."
+    - echo "Waiting for startup (max 60s)..."
     - |
+      HEALTHY=false
       for i in $(seq 1 30); do
         sleep 2
-        IP=$(docker inspect -f '{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}' beewaf_ci)
-        CODE=$(curl -s -o /dev/null -w '%{http_code}' http://${IP}:8000/health 2>/dev/null || echo "000")
-        [ "$CODE" = "200" ] && break
+        CODE=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:18765/health 2>/dev/null || echo "000")
+        if [ "$CODE" = "200" ]; then
+          HEALTHY=true
+          echo "  Health OK after $((i*2))s"
+          break
+        fi
+        echo "  Waiting... $((i*2))s (HTTP: $CODE)"
       done
-    - IP=$(docker inspect -f '{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}' beewaf_ci)
+      if [ "$HEALTHY" != "true" ]; then
+        echo "FATAL: BeeWAF failed to start"
+        docker logs beewaf_ci 2>&1 | tail -30
+        docker rm -f beewaf_ci 2>/dev/null
+        exit 1
+      fi
     - |
-      echo "=== Security Tests ==="
-      PASS=0; FAIL=0
+      echo ""
+      echo "=== WAF Security Tests ==="
+      BASE="http://localhost:18765"
+      PASS=0; FAIL=0; TOTAL=0
 
-      CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://${IP}:8000/?id=1%27%20OR%201%3D1--")
-      [ "$CODE" = "403" ] && echo "PASS: SQLi (403)" && PASS=$((PASS+1)) || echo "FAIL: SQLi ($CODE)" && FAIL=$((FAIL+1))
+      run_test() {
+        local NAME="$1"; local URL="$2"; local EXPECT="$3"
+        TOTAL=$((TOTAL+1))
+        CODE=$(curl -s -o /dev/null -w '%{http_code}' "$URL" 2>/dev/null)
+        if [ "$CODE" = "$EXPECT" ]; then
+          echo "  PASS: $NAME ($CODE)"
+          PASS=$((PASS+1))
+        else
+          echo "  FAIL: $NAME (expected $EXPECT, got $CODE)"
+          FAIL=$((FAIL+1))
+        fi
+      }
 
-      CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://${IP}:8000/?q=%3Cscript%3Ealert(1)%3C/script%3E")
-      [ "$CODE" = "403" ] && echo "PASS: XSS (403)" && PASS=$((PASS+1)) || echo "FAIL: XSS ($CODE)" && FAIL=$((FAIL+1))
-
-      CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://${IP}:8000/?cmd=%3Bcat%20/etc/passwd")
-      [ "$CODE" = "403" ] && echo "PASS: RCE (403)" && PASS=$((PASS+1)) || echo "FAIL: RCE ($CODE)" && FAIL=$((FAIL+1))
-
-      CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://${IP}:8000/?url=http://169.254.169.254/")
-      [ "$CODE" = "403" ] && echo "PASS: SSRF (403)" && PASS=$((PASS+1)) || echo "FAIL: SSRF ($CODE)" && FAIL=$((FAIL+1))
-
-      CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://${IP}:8000/..%2F..%2Fetc%2Fpasswd")
-      [ "$CODE" = "403" ] && echo "PASS: PathTraversal (403)" && PASS=$((PASS+1)) || echo "FAIL: PathTraversal ($CODE)" && FAIL=$((FAIL+1))
+      echo "--- Attack Detection ---"
+      run_test "SQLi (OR 1=1)"       "$BASE/?id=1%27%20OR%201%3D1--"                            "403"
+      run_test "SQLi (UNION SELECT)"  "$BASE/?id=1%20UNION%20SELECT%20username%20FROM%20users--" "403"
+      run_test "XSS (script tag)"     "$BASE/?q=%3Cscript%3Ealert(1)%3C/script%3E"              "403"
+      run_test "XSS (img onerror)"    "$BASE/?q=%3Cimg%20onerror%3Dalert(1)%3E"                 "403"
+      run_test "RCE (cat passwd)"     "$BASE/?cmd=%3Bcat%20/etc/passwd"                         "403"
+      run_test "RCE (command sub)"    "$BASE/?x=%24(whoami)"                                    "403"
+      run_test "Path Traversal"       "$BASE/..%2F..%2F..%2Fetc%2Fpasswd"                       "403"
+      run_test "SSRF (metadata)"      "$BASE/?url=http://169.254.169.254/"                      "403"
+      run_test "SSRF (localhost)"      "$BASE/?url=http://127.0.0.1:8080/admin"                  "403"
+      run_test "SSRF (file://)"        "$BASE/?url=file:///etc/passwd"                           "403"
 
       echo ""
-      echo "Results: ${PASS} passed, ${FAIL} failed"
+      echo "--- FP Dashboard ---"
+      run_test "Dashboard (with key)"  "$BASE/fp-dashboard/?fp_api_key=${BEEWAF_API_KEY:-test-ci-key}" "200"
+      run_test "Dashboard API (no auth)" "$BASE/fp-dashboard/api/policy"                         "401"
+
+      CODE=$(curl -s -o /dev/null -w '%{http_code}' -H "X-FP-API-Key: ${BEEWAF_API_KEY:-test-ci-key}" "$BASE/fp-dashboard/api/violation-stats" 2>/dev/null)
+      TOTAL=$((TOTAL+1))
+      if [ "$CODE" = "200" ]; then echo "  PASS: Dashboard API header ($CODE)"; PASS=$((PASS+1))
+      else echo "  FAIL: Dashboard API header (expected 200, got $CODE)"; FAIL=$((FAIL+1)); fi
+
+      CODE=$(curl -s -o /dev/null -w '%{http_code}' -H "X-FP-API-Key: ${BEEWAF_API_KEY:-test-ci-key}" "$BASE/fp-dashboard/api/ml/status" 2>/dev/null)
+      TOTAL=$((TOTAL+1))
+      if [ "$CODE" = "200" ]; then echo "  PASS: ML Engine status ($CODE)"; PASS=$((PASS+1))
+      else echo "  FAIL: ML Engine status (expected 200, got $CODE)"; FAIL=$((FAIL+1)); fi
+
+      echo ""
+      echo "--- Health ---"
+      run_test "Health endpoint" "$BASE/health" "200"
+
+      echo ""
+      echo "=========================================="
+      echo "  Results: ${PASS}/${TOTAL} passed, ${FAIL} failed"
+      echo "=========================================="
+
+      if [ $FAIL -gt 0 ]; then
+        echo "FATAL: $FAIL test(s) failed"
+        exit 1
+      fi
   after_script:
     - docker rm -f beewaf_ci 2>/dev/null || true
   tags:
     - beewaf-runner
 
 # ===========================================================================
-# STAGE 5: Deploy to K8s (only on main/develop)
+# STAGE 5: ArgoCD Sync + K8s Deploy
 # ===========================================================================
-deploy-k8s:
+deploy-argocd:
   stage: deploy
   script:
-    - echo "Deploying ${FULL_IMAGE} to K8s..."
-    - kubectl set image deployment/beewaf beewaf="${FULL_IMAGE}" -n ${K8S_NAMESPACE}
-    - kubectl rollout status deployment/beewaf -n ${K8S_NAMESPACE} --timeout=120s
-    - echo ""
-    - kubectl get pods -n ${K8S_NAMESPACE} -l app=beewaf -o wide
-    - echo ""
+    - echo "=== ArgoCD Deployment ==="
     - |
-      POD=$(kubectl get pod -n ${K8S_NAMESPACE} -l app=beewaf -o jsonpath='{.items[0].metadata.name}')
-      kubectl exec -n ${K8S_NAMESPACE} ${POD} -- curl -sf http://localhost:8000/health
-    - echo ""
-    - echo "Deployed: ${FULL_IMAGE}"
+      # Authenticate with ArgoCD
+      echo "[1/4] Authenticating..."
+      TOKEN=$(curl -sk -X POST "${ARGOCD_SERVER}/api/v1/session" \
+        -H "Content-Type: application/json" \
+        -d "{\"username\":\"${ARGOCD_USER:-admin}\",\"password\":\"${ARGOCD_PASS}\"}" \
+        | python3 -c "import sys,json; print(json.load(sys.stdin).get('token',''))" 2>/dev/null)
+
+      if [ -z "$TOKEN" ]; then
+        echo "FATAL: ArgoCD authentication failed"
+        exit 1
+      fi
+      echo "  Authenticated OK"
+
+      # Refresh (pull latest from GitLab)
+      echo ""
+      echo "[2/4] Refreshing application..."
+      curl -sk -X GET "${ARGOCD_SERVER}/api/v1/applications/${ARGOCD_APP_NAME}?refresh=hard" \
+        -H "Authorization: Bearer $TOKEN" > /dev/null 2>&1
+      sleep 3
+      echo "  Refresh triggered"
+
+      # Trigger sync
+      echo ""
+      echo "[3/4] Triggering sync..."
+      curl -sk -X POST "${ARGOCD_SERVER}/api/v1/applications/${ARGOCD_APP_NAME}/sync" \
+        -H "Authorization: Bearer $TOKEN" \
+        -H "Content-Type: application/json" \
+        -d '{"strategy":{"hook":{}},"prune":false,"dryRun":false}' > /dev/null 2>&1
+      echo "  Sync triggered"
+
+      # Wait for healthy
+      echo ""
+      echo "[4/4] Waiting for healthy deployment (max 120s)..."
+      DEPLOYED=false
+      for i in $(seq 1 24); do
+        sleep 5
+        APP_JSON=$(curl -sk "${ARGOCD_SERVER}/api/v1/applications/${ARGOCD_APP_NAME}" \
+          -H "Authorization: Bearer $TOKEN" 2>/dev/null)
+
+        SYNC=$(echo "$APP_JSON" | python3 -c "import sys,json; print(json.load(sys.stdin)['status']['sync']['status'])" 2>/dev/null || echo "Unknown")
+        HEALTH=$(echo "$APP_JSON" | python3 -c "import sys,json; print(json.load(sys.stdin)['status']['health']['status'])" 2>/dev/null || echo "Unknown")
+
+        echo "  [$((i*5))s] Sync=$SYNC  Health=$HEALTH"
+
+        if [ "$SYNC" = "Synced" ] && [ "$HEALTH" = "Healthy" ]; then
+          DEPLOYED=true
+          break
+        fi
+        if [ "$HEALTH" = "Degraded" ] && [ $i -gt 6 ]; then
+          echo "FATAL: Deployment is Degraded"
+          exit 1
+        fi
+      done
+
+      if [ "$DEPLOYED" != "true" ]; then
+        echo "FATAL: Deployment did not reach Healthy within 120s"
+        exit 1
+      fi
+      echo ""
+      echo "  ArgoCD deployment successful!"
+    - |
+      # Show pod status
+      echo ""
+      echo "=== K8s Pod Status ==="
+      kubectl get pods -n ${K8S_NAMESPACE} -l app=beewaf -o wide 2>/dev/null || true
+  only:
+    - main
+    - develop
+  tags:
+    - beewaf-runner
+
+# ===========================================================================
+# STAGE 6: Production Verification
+# ===========================================================================
+verify-production:
+  stage: verify
+  script:
+    - echo "=== Production Verification ==="
+    - echo "URL: ${BEEWAF_PROD_URL}"
+    - |
+      PASS=0; FAIL=0
+
+      # Health check
+      CODE=$(curl -sk -o /dev/null -w '%{http_code}' "${BEEWAF_PROD_URL}/health" 2>/dev/null)
+      if [ "$CODE" = "200" ]; then echo "  PASS: /health ($CODE)"; PASS=$((PASS+1))
+      else echo "  FAIL: /health (expected 200, got $CODE)"; FAIL=$((FAIL+1)); fi
+
+      # SQLi blocked
+      CODE=$(curl -sk -o /dev/null -w '%{http_code}' "${BEEWAF_PROD_URL}/?id=1%27%20OR%201%3D1--" 2>/dev/null)
+      if [ "$CODE" = "403" ]; then echo "  PASS: SQLi blocked ($CODE)"; PASS=$((PASS+1))
+      else echo "  FAIL: SQLi not blocked (expected 403, got $CODE)"; FAIL=$((FAIL+1)); fi
+
+      # XSS blocked
+      CODE=$(curl -sk -o /dev/null -w '%{http_code}' "${BEEWAF_PROD_URL}/?q=%3Cscript%3Ealert(1)%3C/script%3E" 2>/dev/null)
+      if [ "$CODE" = "403" ]; then echo "  PASS: XSS blocked ($CODE)"; PASS=$((PASS+1))
+      else echo "  FAIL: XSS not blocked (expected 403, got $CODE)"; FAIL=$((FAIL+1)); fi
+
+      # SSRF blocked
+      CODE=$(curl -sk -o /dev/null -w '%{http_code}' "${BEEWAF_PROD_URL}/?url=http://169.254.169.254/" 2>/dev/null)
+      if [ "$CODE" = "403" ]; then echo "  PASS: SSRF blocked ($CODE)"; PASS=$((PASS+1))
+      else echo "  FAIL: SSRF not blocked (expected 403, got $CODE)"; FAIL=$((FAIL+1)); fi
+
+      # FP Dashboard
+      CODE=$(curl -sk -o /dev/null -w '%{http_code}' "${BEEWAF_PROD_URL}/fp-dashboard/" 2>/dev/null)
+      if [ "$CODE" = "200" ] || [ "$CODE" = "401" ] || [ "$CODE" = "302" ]; then
+        echo "  PASS: FP Dashboard reachable ($CODE)"; PASS=$((PASS+1))
+      else
+        echo "  FAIL: FP Dashboard unreachable ($CODE)"; FAIL=$((FAIL+1))
+      fi
+
+      # TLS cert info
+      CERT_EXPIRY=$(curl -sk -vI "${BEEWAF_PROD_URL}" 2>&1 | grep "expire date:" | sed 's/.*expire date: //')
+      [ -n "$CERT_EXPIRY" ] && echo "  INFO: TLS cert expires: $CERT_EXPIRY"
+
+      echo ""
+      echo "=========================================="
+      echo "  Production: ${PASS}/$((PASS+FAIL)) checks passed"
+      echo "=========================================="
+
+      if [ $FAIL -gt 0 ]; then
+        echo "WARNING: $FAIL check(s) failed in production"
+        exit 1
+      fi
   only:
     - main
     - develop
