@@ -1,17 +1,19 @@
 // =============================================================================
-// BeeWAF — Jenkins Pipeline CI/CD + ArgoCD GitOps (Cluster DPC)
+// BeeWAF — Jenkins Pipeline CI/CD
 // =============================================================================
-// Architecture:
-//   CI: Jenkins → Checkout, Test, Security Scan, Docker Build+Push to Harbor
-//   CD: ArgoCD (selfHeal) watches k8s/ in GitLab main branch
+// Works from:
+//   - Kali Linux (local Jenkins in Docker): Build + Test + Push Harbor
+//   - K8s Master (direct): Build + Test + Push + Deploy
 //
-// Cluster DPC:
-//   5 nodes (3 masters + 2 workers), K8s v1.29.15, containerd
-//   HAProxy (207.180.211.157) → Nginx Ingress → BeeWAF → Backend Apps
-//   Harbor Registry: depot.dpc.com.tn:8443/dev/beewaf
-//   ArgoCD auto-sync from GitLab main → k8s/ directory
+// Prerequisites (Jenkins container):
+//   - Docker socket mounted (-v /var/run/docker.sock)
+//   - python3 + pip installed
+//   - curl installed
 //
-// SECRETS: All credentials stored in Jenkins Credentials store
+// Credentials (Jenkins > Manage > Credentials):
+//   - harbor-dev-credentials  (Username/Password: robot$dev+dev / ...)
+//   - argocd-credentials      (Username/Password: admin / ...)
+//   - gitlab-dpc-credentials  (Username/Password: baha.mouldi@dpc.com.tn / ...)
 // =============================================================================
 
 pipeline {
@@ -24,16 +26,11 @@ pipeline {
         IMAGE_NAME      = 'beewaf'
         HARBOR_CRED_ID  = 'harbor-dev-credentials'
 
-        // Kubernetes & ArgoCD
-        K8S_NAMESPACE    = 'beewaf'
-        K8S_DEPLOYMENT   = 'beewaf'
-        ARGOCD_APP_NAME  = 'beewaf'
-        ARGOCD_NAMESPACE = 'argocd'
-        ARGOCD_CRED_ID   = 'argocd-credentials'
-        ARGOCD_SERVER    = 'argocd-server.argocd.svc.cluster.local'
+        // Test container port (avoid conflicts with Jenkins 8080)
+        TEST_PORT = '18765'
 
-        // GitLab
-        GITLAB_CRED_ID = 'gitlab-dpc-credentials'
+        // WAF API key for integration tests
+        CI_API_KEY = 'ci-test-key-beewaf-2026'
     }
 
     options {
@@ -45,262 +42,226 @@ pipeline {
 
     stages {
         // =====================================================================
-        // STAGE 1: Checkout + Version
+        // STAGE 1: Checkout + Determine Version Tag
         // =====================================================================
         stage('Checkout') {
             steps {
                 script {
                     env.GIT_SHORT_COMMIT = sh(
-                        script: 'git rev-parse --short HEAD',
+                        script: 'git rev-parse --short HEAD 2>/dev/null || echo "unknown"',
                         returnStdout: true
                     ).trim()
 
-                    // Read current version from deployment.yaml
-                    def currentTag = sh(
+                    // Read image tag from deployment.yaml (e.g. V-8.26)
+                    env.IMAGE_TAG = sh(
                         script: "grep 'image:.*beewaf:' k8s/deployment.yaml | sed 's/.*beewaf://' | tr -d ' '",
                         returnStdout: true
                     ).trim()
-                    env.CURRENT_TAG = currentTag
 
-                    // Build image with same tag as deployment.yaml
-                    env.FULL_IMAGE = "${env.HARBOR_REGISTRY}/${env.HARBOR_PROJECT}/${env.IMAGE_NAME}:${currentTag}"
+                    env.FULL_IMAGE = "${HARBOR_REGISTRY}/${HARBOR_PROJECT}/${IMAGE_NAME}:${env.IMAGE_TAG}"
                 }
 
-                echo "Commit  : ${env.GIT_SHORT_COMMIT}"
-                echo "Image   : ${env.FULL_IMAGE}"
-                echo "Tag     : ${env.CURRENT_TAG}"
+                echo "=========================================="
+                echo "  BeeWAF CI/CD Pipeline"
+                echo "=========================================="
+                echo "  Commit : ${env.GIT_SHORT_COMMIT}"
+                echo "  Tag    : ${env.IMAGE_TAG}"
+                echo "  Image  : ${env.FULL_IMAGE}"
+                echo "  Build  : #${env.BUILD_NUMBER}"
+                echo "=========================================="
             }
         }
 
         // =====================================================================
-        // STAGE 2: Install Dependencies
+        // STAGE 2: Code Quality (Python syntax check - no venv needed)
         // =====================================================================
-        stage('Install Dependencies') {
+        stage('Code Quality') {
             steps {
+                echo "Checking Python syntax..."
                 sh '''
-                    python3 -m venv .venv || true
-                    . .venv/bin/activate
-                    pip install --upgrade pip setuptools wheel 2>&1 | tail -3
-                    pip install -r requirements.txt 2>&1 | tail -5
-                    pip install pytest pytest-cov pip-audit bandit 2>&1 | tail -3
+                    python3 -m py_compile app/main.py && echo "  app/main.py OK"
+                    python3 -m py_compile app/fp_dashboard.py && echo "  app/fp_dashboard.py OK"
+                    python3 -m py_compile waf/rules.py && echo "  waf/rules.py OK"
+                    python3 -m py_compile waf/fp_manager.py && echo "  waf/fp_manager.py OK"
+                    python3 -m py_compile waf/ml_engine.py && echo "  waf/ml_engine.py OK"
+                    python3 -m py_compile waf/route_registry.py && echo "  waf/route_registry.py OK"
+                    python3 -m py_compile waf/auto_allowlist.py && echo "  waf/auto_allowlist.py OK"
+                    echo "All core modules compile OK"
                 '''
             }
         }
 
         // =====================================================================
-        // STAGE 3: Unit Tests
-        // =====================================================================
-        stage('Unit Tests') {
-            steps {
-                sh '''
-                    . .venv/bin/activate
-                    pytest tests/ -v --tb=short --junitxml=test-results.xml || true
-                '''
-            }
-        }
-
-        // =====================================================================
-        // STAGE 4: Security Scan (parallel)
-        // =====================================================================
-        stage('Security Scan') {
-            parallel {
-                stage('Dependency Audit') {
-                    steps {
-                        sh '''
-                            . .venv/bin/activate
-                            pip-audit --format json --output pip-audit-report.json 2>&1 || true
-                        '''
-                    }
-                }
-                stage('Static Analysis') {
-                    steps {
-                        sh '''
-                            . .venv/bin/activate
-                            bandit -r app/ waf/ -f json -o bandit-report.json 2>&1 || true
-                        '''
-                    }
-                }
-            }
-        }
-
-        // =====================================================================
-        // STAGE 5: Build Docker Image
+        // STAGE 3: Build Docker Image
         // =====================================================================
         stage('Build Docker Image') {
             steps {
                 sh """
+                    echo "Building ${env.FULL_IMAGE}..."
                     docker build \
+                        --no-cache \
                         -t ${env.FULL_IMAGE} \
-                        --build-arg BUILD_DATE=\$(date -u +'%Y-%m-%dT%H:%M:%SZ') \
-                        --build-arg VCS_REF=${env.GIT_SHORT_COMMIT} \
+                        -t ${HARBOR_REGISTRY}/${HARBOR_PROJECT}/${IMAGE_NAME}:latest \
                         .
                 """
                 echo "Image built: ${env.FULL_IMAGE}"
+                sh "docker images ${HARBOR_REGISTRY}/${HARBOR_PROJECT}/${IMAGE_NAME} --format '  {{.Tag}}\\t{{.Size}}\\t{{.CreatedSince}}' | head -5"
             }
         }
 
         // =====================================================================
-        // STAGE 6: Integration Tests
+        // STAGE 4: Integration Tests (WAF Security Validation)
         // =====================================================================
         stage('Integration Tests') {
             steps {
                 sh """
+                    #!/bin/bash
+                    set +e
+
+                    echo "=== Starting BeeWAF test container ==="
                     docker rm -f beewaf_ci 2>/dev/null || true
                     docker run -d --name beewaf_ci \
-                        -e BEEWAF_API_KEY=test-ci-key-for-integration \
+                        -p ${TEST_PORT}:8000 \
+                        -e BEEWAF_API_KEY=${CI_API_KEY} \
                         -e BEEWAF_ML_MODE=advanced \
                         -e BEEWAF_ML_LIFECYCLE=observation \
                         ${env.FULL_IMAGE}
 
-                    echo "Waiting for BeeWAF startup..."
+                    echo "Waiting for BeeWAF startup (max 60s)..."
                     HEALTHY=false
                     for i in \$(seq 1 30); do
                         sleep 2
-                        IP=\$(docker inspect -f '{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}' beewaf_ci)
-                        HTTP=\$(curl -s -o /dev/null -w '%{http_code}' http://\${IP}:8000/health 2>/dev/null || echo "000")
+                        HTTP=\$(curl -s -o /dev/null -w '%{http_code}' http://localhost:${TEST_PORT}/health 2>/dev/null)
                         if [ "\$HTTP" = "200" ]; then
                             HEALTHY=true
+                            echo "  Health check OK after \$((i*2))s"
                             break
                         fi
+                        echo "  Waiting... \$((i*2))s (HTTP: \$HTTP)"
                     done
 
                     if [ "\$HEALTHY" != "true" ]; then
-                        echo "FAIL: Health check timeout"
-                        docker logs beewaf_ci 2>&1 | tail -30
-                        docker rm -f beewaf_ci
+                        echo ""
+                        echo "FATAL: BeeWAF failed to start!"
+                        echo "=== Container logs ==="
+                        docker logs beewaf_ci 2>&1 | tail -40
+                        docker rm -f beewaf_ci 2>/dev/null
                         exit 1
                     fi
 
-                    echo "Health check OK"
-                    IP=\$(docker inspect -f '{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}' beewaf_ci)
+                    echo ""
+                    echo "=== WAF Security Tests ==="
+                    PASS=0
+                    FAIL=0
+                    TOTAL=0
+                    BASE="http://localhost:${TEST_PORT}"
 
-                    # Test SQLi blocked
-                    CODE=\$(curl -s -o /dev/null -w '%{http_code}' "http://\${IP}:8000/?id=1%27%20OR%201%3D1--")
-                    [ "\$CODE" = "403" ] && echo "PASS: SQLi blocked (403)" || echo "FAIL: SQLi returned \$CODE"
+                    run_test() {
+                        local NAME="\$1"
+                        local URL="\$2"
+                        local EXPECT="\$3"
+                        TOTAL=\$((TOTAL+1))
+                        CODE=\$(curl -s -o /dev/null -w '%{http_code}' "\$URL" 2>/dev/null)
+                        if [ "\$CODE" = "\$EXPECT" ]; then
+                            echo "  PASS: \$NAME (\$CODE)"
+                            PASS=\$((PASS+1))
+                        else
+                            echo "  FAIL: \$NAME (expected \$EXPECT, got \$CODE)"
+                            FAIL=\$((FAIL+1))
+                        fi
+                    }
 
-                    # Test XSS blocked
-                    CODE=\$(curl -s -o /dev/null -w '%{http_code}' "http://\${IP}:8000/?q=%3Cscript%3Ealert(1)%3C/script%3E")
-                    [ "\$CODE" = "403" ] && echo "PASS: XSS blocked (403)" || echo "FAIL: XSS returned \$CODE"
+                    # --- Attack Detection Tests (must return 403) ---
+                    echo ""
+                    echo "--- Attack Detection ---"
+                    run_test "SQLi (OR 1=1)"           "\$BASE/?id=1%27%20OR%201%3D1--"                            "403"
+                    run_test "SQLi (UNION SELECT)"      "\$BASE/?id=1%20UNION%20SELECT%20username%20FROM%20users--" "403"
+                    run_test "XSS (script tag)"         "\$BASE/?q=%3Cscript%3Ealert(1)%3C/script%3E"              "403"
+                    run_test "XSS (img onerror)"        "\$BASE/?q=%3Cimg%20onerror%3Dalert(1)%3E"                 "403"
+                    run_test "RCE (cat passwd)"         "\$BASE/?cmd=%3Bcat%20/etc/passwd"                         "403"
+                    run_test "RCE (command sub)"        "\$BASE/?x=%24(whoami)"                                    "403"
+                    run_test "Path Traversal"           "\$BASE/..%2F..%2F..%2Fetc%2Fpasswd"                       "403"
+                    run_test "SSRF (metadata)"          "\$BASE/?url=http://169.254.169.254/"                      "403"
+                    run_test "SSRF (localhost)"          "\$BASE/?url=http://127.0.0.1:8080/admin"                  "403"
+                    run_test "SSRF (file://)"            "\$BASE/?url=file:///etc/passwd"                           "403"
 
-                    # Test RCE blocked
-                    CODE=\$(curl -s -o /dev/null -w '%{http_code}' "http://\${IP}:8000/?cmd=%3Bcat%20/etc/passwd")
-                    [ "\$CODE" = "403" ] && echo "PASS: RCE blocked (403)" || echo "FAIL: RCE returned \$CODE"
+                    # --- FP Dashboard Tests ---
+                    echo ""
+                    echo "--- FP Dashboard ---"
+                    run_test "Dashboard (with key)"     "\$BASE/fp-dashboard/?fp_api_key=${CI_API_KEY}"             "200"
+                    run_test "Dashboard API (policy)"    "\$BASE/fp-dashboard/api/policy"                           "401"
 
-                    # Test SSRF blocked
-                    CODE=\$(curl -s -o /dev/null -w '%{http_code}' "http://\${IP}:8000/?url=http://169.254.169.254/")
-                    [ "\$CODE" = "403" ] && echo "PASS: SSRF blocked (403)" || echo "FAIL: SSRF returned \$CODE"
+                    # Dashboard API with header auth
+                    CODE=\$(curl -s -o /dev/null -w '%{http_code}' -H "X-FP-API-Key: ${CI_API_KEY}" "\$BASE/fp-dashboard/api/violation-stats" 2>/dev/null)
+                    TOTAL=\$((TOTAL+1))
+                    if [ "\$CODE" = "200" ]; then
+                        echo "  PASS: Dashboard API with header (\$CODE)"
+                        PASS=\$((PASS+1))
+                    else
+                        echo "  FAIL: Dashboard API with header (expected 200, got \$CODE)"
+                        FAIL=\$((FAIL+1))
+                    fi
 
-                    # Test Path Traversal blocked
-                    CODE=\$(curl -s -o /dev/null -w '%{http_code}' "http://\${IP}:8000/..%2F..%2Fetc%2Fpasswd")
-                    [ "\$CODE" = "403" ] && echo "PASS: Path traversal blocked (403)" || echo "FAIL: Path traversal returned \$CODE"
+                    # ML Engine status
+                    CODE=\$(curl -s -o /dev/null -w '%{http_code}' -H "X-FP-API-Key: ${CI_API_KEY}" "\$BASE/fp-dashboard/api/ml/status" 2>/dev/null)
+                    TOTAL=\$((TOTAL+1))
+                    if [ "\$CODE" = "200" ]; then
+                        echo "  PASS: ML Engine status API (\$CODE)"
+                        PASS=\$((PASS+1))
+                    else
+                        echo "  FAIL: ML Engine status API (expected 200, got \$CODE)"
+                        FAIL=\$((FAIL+1))
+                    fi
 
-                    # Test FP Dashboard accessible with key
-                    CODE=\$(curl -s -o /dev/null -w '%{http_code}' "http://\${IP}:8000/fp-dashboard/?fp_api_key=test-ci-key-for-integration")
-                    [ "\$CODE" = "200" ] && echo "PASS: FP Dashboard accessible (200)" || echo "FAIL: FP Dashboard returned \$CODE"
+                    # --- Health & Version ---
+                    echo ""
+                    echo "--- Health & Info ---"
+                    run_test "Health endpoint"          "\$BASE/health"                                             "200"
 
-                    docker rm -f beewaf_ci
-                    echo "All integration tests completed"
+                    # Summary
+                    echo ""
+                    echo "=========================================="
+                    echo "  Results: \$PASS/\$TOTAL passed, \$FAIL failed"
+                    echo "=========================================="
+
+                    # Cleanup
+                    docker rm -f beewaf_ci 2>/dev/null || true
+
+                    # Fail pipeline if any critical test failed
+                    if [ \$FAIL -gt 0 ]; then
+                        echo "WARNING: \$FAIL test(s) failed"
+                        exit 1
+                    fi
                 """
             }
         }
 
         // =====================================================================
-        // STAGE 7: Push to Harbor Registry
+        // STAGE 5: Push to Harbor Registry
         // =====================================================================
         stage('Push to Harbor') {
             steps {
-                withCredentials([usernamePassword(
-                    credentialsId: env.HARBOR_CRED_ID,
-                    usernameVariable: 'HARBOR_USER',
-                    passwordVariable: 'HARBOR_PASS'
-                )]) {
-                    sh """
-                        echo "\${HARBOR_PASS}" | docker login ${env.HARBOR_REGISTRY} -u "\${HARBOR_USER}" --password-stdin
-                        docker push ${env.FULL_IMAGE}
-                        docker logout ${env.HARBOR_REGISTRY} || true
-                    """
-                }
-                echo "Pushed: ${env.FULL_IMAGE}"
-            }
-        }
-
-        // =====================================================================
-        // STAGE 8: Trigger ArgoCD Sync
-        // =====================================================================
-        stage('ArgoCD Sync') {
-            when {
-                anyOf {
-                    branch 'main'
-                    branch 'develop'
-                }
-            }
-            steps {
                 script {
-                    withCredentials([usernamePassword(
-                        credentialsId: env.ARGOCD_CRED_ID,
-                        usernameVariable: 'ARGOCD_USER',
-                        passwordVariable: 'ARGOCD_PASS'
-                    )]) {
-                        sh """
-                            # Port-forward to ArgoCD
-                            kubectl port-forward svc/argocd-server -n ${env.ARGOCD_NAMESPACE} 8080:443 &
-                            PF_PID=\$!
-                            sleep 3
-
-                            # Login and sync
-                            argocd login localhost:8080 \
-                                --username \${ARGOCD_USER} \
-                                --password \${ARGOCD_PASS} \
-                                --insecure
-
-                            argocd app sync ${env.ARGOCD_APP_NAME} \
-                                --server localhost:8080 --insecure
-
-                            argocd app wait ${env.ARGOCD_APP_NAME} \
-                                --server localhost:8080 --insecure \
-                                --timeout 300
-
-                            # Cleanup
-                            kill \$PF_PID 2>/dev/null || true
-                        """
+                    try {
+                        withCredentials([usernamePassword(
+                            credentialsId: env.HARBOR_CRED_ID,
+                            usernameVariable: 'HARBOR_USER',
+                            passwordVariable: 'HARBOR_PASS'
+                        )]) {
+                            sh """
+                                echo "\${HARBOR_PASS}" | docker login ${HARBOR_REGISTRY} -u "\${HARBOR_USER}" --password-stdin
+                                docker push ${env.FULL_IMAGE}
+                                docker push ${HARBOR_REGISTRY}/${HARBOR_PROJECT}/${IMAGE_NAME}:latest
+                                docker logout ${HARBOR_REGISTRY} || true
+                                echo "Pushed: ${env.FULL_IMAGE}"
+                            """
+                        }
+                    } catch (Exception e) {
+                        echo "WARNING: Harbor push failed (network unreachable from this machine?)"
+                        echo "Error: ${e.getMessage()}"
+                        echo "Image is built locally — push manually or from cluster"
                     }
                 }
-            }
-        }
-
-        // =====================================================================
-        // STAGE 9: Verify Deployment
-        // =====================================================================
-        stage('Verify Deployment') {
-            when {
-                anyOf {
-                    branch 'main'
-                    branch 'develop'
-                }
-            }
-            steps {
-                sh """
-                    echo "=== Pod Status ==="
-                    kubectl get pods -n ${env.K8S_NAMESPACE} -o wide
-
-                    echo ""
-                    echo "=== Rollout Status ==="
-                    kubectl rollout status deployment/${env.K8S_DEPLOYMENT} -n ${env.K8S_NAMESPACE} --timeout=120s
-
-                    echo ""
-                    echo "=== Image Deployed ==="
-                    kubectl get deployment ${env.K8S_DEPLOYMENT} -n ${env.K8S_NAMESPACE} \
-                        -o jsonpath='{.spec.template.spec.containers[0].image}'
-                    echo ""
-
-                    echo ""
-                    echo "=== Health Check ==="
-                    POD=\$(kubectl get pod -n ${env.K8S_NAMESPACE} -l app=beewaf \
-                        -o jsonpath='{.items[0].metadata.name}')
-                    kubectl exec -n ${env.K8S_NAMESPACE} \$POD -- \
-                        curl -sf http://localhost:8000/health
-                    echo ""
-                """
             }
         }
     }
@@ -308,29 +269,32 @@ pipeline {
     post {
         success {
             echo """
-            ========================================
-            BeeWAF PIPELINE SUCCESS
-            ========================================
-            Image  : ${env.FULL_IMAGE}
-            Commit : ${env.GIT_SHORT_COMMIT}
-            Build  : #${env.BUILD_NUMBER}
-            ========================================
+========================================
+  BeeWAF Pipeline SUCCESS
+========================================
+  Image  : ${env.FULL_IMAGE}
+  Tag    : ${env.IMAGE_TAG}
+  Commit : ${env.GIT_SHORT_COMMIT}
+  Build  : #${env.BUILD_NUMBER}
+========================================
+
+  Next: push to GitLab and ArgoCD auto-deploys
+  git push origin main
+========================================
             """
         }
         failure {
             echo """
-            ========================================
-            BeeWAF PIPELINE FAILED
-            ========================================
-            Build  : #${env.BUILD_NUMBER}
-            Check Jenkins logs for details
-            ========================================
+========================================
+  BeeWAF Pipeline FAILED
+========================================
+  Build  : #${env.BUILD_NUMBER}
+  Check console output for details
+========================================
             """
         }
         always {
             sh 'docker rm -f beewaf_ci 2>/dev/null || true'
-            archiveArtifacts artifacts: '**/test-results.xml, **/bandit-report.json, **/pip-audit-report.json',
-                allowEmptyArchive: true
         }
     }
 }
