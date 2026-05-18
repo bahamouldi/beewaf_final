@@ -41,90 +41,177 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>BeeWAF Security Policy Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0f1117;--card:#1a1d27;--border:#2a2d3a;--text:#e1e4ed;--muted:#8b8fa3;--primary:#6c8cff;--danger:#ff6b6b;--success:#51cf66;--warning:#fcc419;--info:#22b8cf;--orange:#ff922b}
+:root{
+  --bg:#0b0d12;--bg-soft:#11141c;--card:#161a24;--card-hover:#1c2030;
+  --border:#252a37;--border-strong:#323848;
+  --text:#e6e9f0;--text-dim:#a9aebf;--muted:#6b7080;
+  --primary:#7c93ff;--primary-soft:rgba(124,147,255,.12);--primary-strong:#5670ff;
+  --danger:#ff5d6c;--danger-soft:rgba(255,93,108,.12);
+  --success:#3ecf8e;--success-soft:rgba(62,207,142,.12);
+  --warning:#f5a623;--warning-soft:rgba(245,166,35,.12);
+  --info:#22d3ee;--info-soft:rgba(34,211,238,.12);
+  --orange:#ff8a3d;--orange-soft:rgba(255,138,61,.12);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.3);
+  --shadow-md:0 4px 12px rgba(0,0,0,.25);
+  --shadow-lg:0 12px 32px rgba(0,0,0,.35);
+  --radius-sm:6px;--radius-md:10px;--radius-lg:14px;
+}
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
-.nav{background:var(--card);border-bottom:1px solid var(--border);padding:10px 20px;display:flex;align-items:center;gap:4px;position:sticky;top:0;z-index:100;flex-wrap:wrap}
-.nav h1{font-size:15px;color:var(--primary);margin-right:12px;white-space:nowrap}
-.nav a{color:var(--muted);text-decoration:none;font-size:12px;padding:5px 10px;border-radius:4px;transition:all .2s;white-space:nowrap}
-.nav a:hover,.nav a.active{color:var(--text);background:rgba(108,140,255,.1)}
-.container{max-width:1400px;margin:0 auto;padding:16px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:16px}
-.stat-card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px}
-.stat-card .label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
-.stat-card .value{font-size:22px;font-weight:700;margin-top:2px}
-.stat-card .sub{font-size:10px;color:var(--muted);margin-top:2px}
-.card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;margin-bottom:16px}
-.card h2{font-size:14px;margin-bottom:12px;display:flex;align-items:center;gap:6px}
-.badge{display:inline-block;padding:2px 7px;border-radius:3px;font-size:10px;font-weight:600}
-.badge-blocking{background:rgba(255,107,107,.15);color:var(--danger)}
-.badge-transparent{background:rgba(252,196,25,.15);color:var(--warning)}
-.badge-learning{background:rgba(34,184,207,.15);color:var(--info)}
-.badge-enabled{background:rgba(81,207,102,.15);color:var(--success)}
-.badge-staging{background:rgba(34,184,207,.15);color:var(--info)}
-.badge-disabled{background:rgba(139,143,163,.15);color:var(--muted)}
-.badge-pending{background:rgba(252,196,25,.15);color:var(--warning)}
-.badge-approved{background:rgba(81,207,102,.15);color:var(--success)}
-.badge-rejected{background:rgba(255,107,107,.15);color:var(--danger)}
-.badge-fp{background:rgba(255,107,107,.15);color:var(--danger)}
-.badge-attack{background:rgba(81,207,102,.15);color:var(--success)}
-.badge-undecided{background:rgba(139,143,163,.15);color:var(--muted)}
-.badge-critical{background:rgba(255,107,107,.15);color:var(--danger)}
-.badge-high{background:rgba(255,146,43,.15);color:var(--orange)}
-.badge-medium{background:rgba(252,196,25,.15);color:var(--warning)}
-.badge-low{background:rgba(139,143,163,.15);color:var(--muted)}
-table{width:100%;border-collapse:collapse;font-size:12px}
-th{text-align:left;padding:8px 10px;color:var(--muted);font-weight:500;border-bottom:1px solid var(--border);font-size:10px;text-transform:uppercase;letter-spacing:.5px}
-td{padding:8px 10px;border-bottom:1px solid var(--border)}
-tr:hover td{background:rgba(108,140,255,.03)}
-.btn{display:inline-flex;align-items:center;gap:4px;padding:5px 12px;border-radius:4px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer;font-size:11px;transition:all .2s}
-.btn:hover{border-color:var(--primary);color:var(--primary)}
-.btn-primary{background:var(--primary);border-color:var(--primary);color:#fff}
-.btn-danger{border-color:var(--danger);color:var(--danger)}
-.btn-danger:hover{background:rgba(255,107,107,.1)}
-.btn-success{border-color:var(--success);color:var(--success)}
-.btn-success:hover{background:rgba(81,207,102,.1)}
-.btn-sm{padding:3px 8px;font-size:10px}
-.actions{display:flex;gap:4px;flex-wrap:wrap}
-.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;align-items:center;justify-content:center}
+*::-webkit-scrollbar{width:10px;height:10px}
+*::-webkit-scrollbar-track{background:var(--bg)}
+*::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:10px;border:2px solid var(--bg)}
+*::-webkit-scrollbar-thumb:hover{background:var(--muted)}
+body{font-family:'Inter','Segoe UI',-apple-system,BlinkMacSystemFont,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-feature-settings:'cv02','cv03','cv04','cv11';-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+code,pre,.mono{font-family:'JetBrains Mono','Fira Code',Consolas,monospace;font-size:.92em}
+
+/* Top navigation */
+.nav{background:rgba(17,20,28,.85);backdrop-filter:saturate(180%) blur(12px);-webkit-backdrop-filter:saturate(180%) blur(12px);border-bottom:1px solid var(--border);padding:12px 28px;display:flex;align-items:center;gap:6px;position:sticky;top:0;z-index:100;flex-wrap:wrap}
+.nav-brand{display:flex;align-items:center;gap:10px;margin-right:24px}
+.nav-logo{width:28px;height:28px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--primary) 0%,var(--info) 100%);border-radius:8px;color:#fff;font-weight:700;box-shadow:var(--shadow-md)}
+.nav h1{font-size:14px;color:var(--text);font-weight:600;white-space:nowrap;letter-spacing:-.01em}
+.nav h1 span{color:var(--muted);font-weight:500;margin-left:4px;font-size:11px}
+.nav a{color:var(--text-dim);text-decoration:none;font-size:12.5px;font-weight:500;padding:7px 13px;border-radius:7px;transition:all .15s ease;white-space:nowrap;position:relative}
+.nav a:hover{color:var(--text);background:var(--card)}
+.nav a.active{color:var(--text);background:var(--primary-soft);box-shadow:inset 0 0 0 1px rgba(124,147,255,.2)}
+.nav-spacer{flex:1}
+.nav-info{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--success);box-shadow:0 0 0 3px rgba(62,207,142,.15);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 3px rgba(62,207,142,.15)}50%{box-shadow:0 0 0 6px rgba(62,207,142,.05)}}
+
+.container{max-width:1480px;margin:0 auto;padding:24px 28px;animation:fadeIn .25s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* Stat cards */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:24px}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-md);padding:18px;transition:all .2s;position:relative;overflow:hidden}
+.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--primary),var(--info));opacity:0;transition:opacity .2s}
+.stat-card:hover{border-color:var(--border-strong);transform:translateY(-1px);box-shadow:var(--shadow-md)}
+.stat-card:hover::before{opacity:1}
+.stat-card .label{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+.stat-card .value{font-size:26px;font-weight:700;margin-top:6px;letter-spacing:-.02em}
+.stat-card .sub{font-size:11px;color:var(--text-dim);margin-top:4px}
+
+/* Cards / panels */
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-md);padding:20px;margin-bottom:18px;box-shadow:var(--shadow-sm)}
+.card h2{font-size:14px;font-weight:600;margin-bottom:14px;display:flex;align-items:center;gap:8px;letter-spacing:-.01em}
+.card h2 .icon{display:inline-flex;width:20px;height:20px;align-items:center;justify-content:center;color:var(--primary)}
+.card .subtitle{font-size:12px;color:var(--text-dim);margin-bottom:14px;line-height:1.5}
+
+/* Badges */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:600;letter-spacing:.02em}
+.badge::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}
+.badge-blocking{background:var(--danger-soft);color:var(--danger)}
+.badge-transparent{background:var(--warning-soft);color:var(--warning)}
+.badge-learning{background:var(--info-soft);color:var(--info)}
+.badge-enabled,.badge-approved,.badge-attack{background:var(--success-soft);color:var(--success)}
+.badge-staging{background:var(--info-soft);color:var(--info)}
+.badge-disabled,.badge-undecided{background:rgba(107,112,128,.15);color:var(--muted)}
+.badge-pending{background:var(--warning-soft);color:var(--warning)}
+.badge-rejected,.badge-fp{background:var(--danger-soft);color:var(--danger)}
+.badge-critical{background:var(--danger-soft);color:var(--danger)}
+.badge-high{background:var(--orange-soft);color:var(--orange)}
+.badge-medium{background:var(--warning-soft);color:var(--warning)}
+.badge-low{background:rgba(107,112,128,.15);color:var(--muted)}
+
+/* Tables */
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{text-align:left;padding:11px 14px;color:var(--muted);font-weight:600;border-bottom:1px solid var(--border);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;background:var(--bg-soft)}
+th:first-child{border-top-left-radius:6px}
+th:last-child{border-top-right-radius:6px}
+td{padding:11px 14px;border-bottom:1px solid var(--border);color:var(--text);vertical-align:middle}
+tbody tr{transition:background .12s}
+tbody tr:hover td{background:var(--primary-soft)}
+tbody tr:last-child td{border-bottom:none}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:5px;padding:7px 13px;border-radius:7px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer;font-size:12px;font-weight:500;font-family:inherit;transition:all .15s;letter-spacing:.01em}
+.btn:hover{border-color:var(--border-strong);background:var(--card-hover);transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn-primary{background:var(--primary);border-color:var(--primary);color:#fff;box-shadow:0 1px 3px rgba(124,147,255,.3)}
+.btn-primary:hover{background:var(--primary-strong);border-color:var(--primary-strong);box-shadow:0 4px 12px rgba(124,147,255,.4)}
+.btn-danger{border-color:var(--danger);color:var(--danger);background:transparent}
+.btn-danger:hover{background:var(--danger-soft);color:var(--danger)}
+.btn-success{border-color:var(--success);color:var(--success);background:transparent}
+.btn-success:hover{background:var(--success-soft);color:var(--success)}
+.btn-sm{padding:4px 10px;font-size:11px}
+.actions{display:flex;gap:5px;flex-wrap:wrap}
+
+/* Modals */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);z-index:200;align-items:center;justify-content:center;animation:fadeIn .15s}
 .modal-overlay.show{display:flex}
-.modal{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:20px;width:90%;max-width:520px;max-height:80vh;overflow-y:auto}
-.modal h3{margin-bottom:12px;font-size:14px}
-.form-group{margin-bottom:10px}
-.form-group label{display:block;font-size:11px;color:var(--muted);margin-bottom:3px}
-.form-group input,.form-group select,.form-group textarea{width:100%;padding:6px 10px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:12px}
-.form-group textarea{min-height:50px;resize:vertical}
-.form-group .hint{font-size:10px;color:var(--muted);margin-top:2px}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px;width:90%;max-width:560px;max-height:85vh;overflow-y:auto;box-shadow:var(--shadow-lg);animation:modalIn .2s ease}
+@keyframes modalIn{from{opacity:0;transform:scale(.95) translateY(8px)}to{opacity:1;transform:none}}
+.modal h3{margin-bottom:16px;font-size:16px;font-weight:600;letter-spacing:-.01em}
+
+/* Forms */
+.form-group{margin-bottom:14px}
+.form-group label{display:block;font-size:11.5px;font-weight:500;color:var(--text-dim);margin-bottom:6px;letter-spacing:.01em}
+.form-group input,.form-group select,.form-group textarea{width:100%;padding:9px 12px;background:var(--bg-soft);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-size:13px;font-family:inherit;transition:all .15s}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+.form-group textarea{min-height:60px;resize:vertical;font-family:'JetBrains Mono',monospace;font-size:12px}
+.form-group .hint{font-size:11px;color:var(--muted);margin-top:5px;line-height:1.4}
+
+/* Tabs */
 .tab-content{display:none}.tab-content.active{display:block}
-.readiness-bar{height:8px;border-radius:4px;background:var(--border);overflow:hidden;margin-top:4px}
-.readiness-fill{height:100%;border-radius:4px;transition:width .3s}
-.tag{display:inline-block;padding:1px 5px;border-radius:3px;font-size:9px;margin:1px;background:rgba(108,140,255,.1);color:var(--primary)}
-.empty{text-align:center;padding:30px;color:var(--muted);font-size:12px}
-.chart-container{height:100px;display:flex;align-items:flex-end;gap:2px;padding:6px 0}
-.chart-bar{background:var(--primary);border-radius:2px 2px 0 0;min-width:6px;transition:height .3s;opacity:.7}
-.chart-bar:hover{opacity:1}
-.chart-label{font-size:8px;color:var(--muted);text-align:center;margin-top:1px}
-.toggle{display:inline-flex;border:1px solid var(--border);border-radius:4px;overflow:hidden}
-.toggle button{padding:4px 10px;background:transparent;border:none;color:var(--muted);cursor:pointer;font-size:11px}
-.toggle button.active{background:var(--primary);color:#fff}
-.search{padding:5px 10px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:11px;width:200px}
+
+/* Readiness bar */
+.readiness-bar{height:10px;border-radius:5px;background:var(--bg-soft);overflow:hidden;margin-top:8px;box-shadow:inset 0 1px 2px rgba(0,0,0,.2)}
+.readiness-fill{height:100%;border-radius:5px;transition:width .4s ease;background:linear-gradient(90deg,var(--primary),var(--info))}
+
+/* Tags */
+.tag{display:inline-block;padding:2px 7px;border-radius:4px;font-size:10px;margin:1px;background:var(--primary-soft);color:var(--primary);font-weight:500;font-family:'JetBrains Mono',monospace}
+
+/* Empty state */
+.empty{text-align:center;padding:48px 20px;color:var(--muted);font-size:13px}
+.empty::before{content:'∅';display:block;font-size:32px;color:var(--border-strong);margin-bottom:8px}
+
+/* Charts */
+.chart-container{height:120px;display:flex;align-items:flex-end;gap:3px;padding:8px 0}
+.chart-bar{background:linear-gradient(180deg,var(--primary),var(--primary-strong));border-radius:3px 3px 0 0;min-width:8px;transition:all .3s;opacity:.75}
+.chart-bar:hover{opacity:1;filter:brightness(1.2)}
+.chart-label{font-size:9px;color:var(--muted);text-align:center;margin-top:3px;font-family:'JetBrains Mono',monospace}
+
+/* Toggle group */
+.toggle{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--bg-soft);padding:3px}
+.toggle button{padding:6px 13px;background:transparent;border:none;color:var(--text-dim);cursor:pointer;font-size:12px;font-weight:500;font-family:inherit;border-radius:5px;transition:all .15s}
+.toggle button:hover{color:var(--text)}
+.toggle button.active{background:var(--primary);color:#fff;box-shadow:var(--shadow-sm)}
+
+/* Search */
+.search{padding:8px 13px 8px 36px;background:var(--bg-soft);border:1px solid var(--border);border-radius:7px;color:var(--text);font-size:12px;font-family:inherit;width:240px;transition:all .15s;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%236b7080' stroke-width='2' viewBox='0 0 24 24'><circle cx='11' cy='11' r='8'/><line x1='21' y1='21' x2='16.65' y2='16.65'/></svg>");background-repeat:no-repeat;background-position:12px center}
+.search:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);width:280px}
+
+/* Loading spinner */
+@keyframes spin{to{transform:rotate(360deg)}}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin .8s linear infinite}
+
+/* Responsive */
+@media (max-width:768px){.nav{padding:10px 16px}.container{padding:16px}.stats{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
 <body>
 <div class="nav">
-<h1>BeeWAF ASM</h1>
-<a href="#" onclick="showTab('policy')" class="active" id="nav-policy">Policy</a>
-<a href="#" onclick="showTab('signatures')" id="nav-signatures">Signatures</a>
-<a href="#" onclick="showTab('exceptions')" id="nav-exceptions">Exceptions</a>
-<a href="#" onclick="showTab('violations')" id="nav-violations">Violations</a>
-<a href="#" onclick="showTab('blocking')" id="nav-blocking">Blocking</a>
-<a href="#" onclick="showTab('ips')" id="nav-ips">IPs</a>
-<a href="#" onclick="showTab('learning')" id="nav-learning">Learning</a>
-<a href="#" onclick="showTab('autotune')" id="nav-autotune">Auto-Tune</a>
-<a href="#" onclick="showTab('discover')" id="nav-discover">Auto-Discover</a>
-<a href="#" onclick="showTab('export')" id="nav-export">Import/Export</a>
-<a href="#" onclick="showTab('mlengine')" id="nav-mlengine" style="color:var(--info)">ML Engine</a>
+<div class="nav-brand">
+  <div class="nav-logo">B</div>
+  <h1>BeeWAF<span>ASM</span></h1>
+</div>
+<a href="#policy" onclick="showTab('policy');return false" class="active" id="nav-policy">Policy</a>
+<a href="#signatures" onclick="showTab('signatures');return false" id="nav-signatures">Signatures</a>
+<a href="#exceptions" onclick="showTab('exceptions');return false" id="nav-exceptions">Exceptions</a>
+<a href="#violations" onclick="showTab('violations');return false" id="nav-violations">Violations</a>
+<a href="#blocking" onclick="showTab('blocking');return false" id="nav-blocking">Blocking</a>
+<a href="#ips" onclick="showTab('ips');return false" id="nav-ips">IPs</a>
+<a href="#learning" onclick="showTab('learning');return false" id="nav-learning">Learning</a>
+<a href="#autotune" onclick="showTab('autotune');return false" id="nav-autotune">Auto-Tune</a>
+<a href="#discover" onclick="showTab('discover');return false" id="nav-discover">Auto-Discover</a>
+<a href="#export" onclick="showTab('export');return false" id="nav-export">Import/Export</a>
+<a href="#mlengine" onclick="showTab('mlengine');return false" id="nav-mlengine">ML Engine</a>
+<div class="nav-spacer"></div>
+<div class="nav-info"><span class="status-dot"></span><span>Live</span></div>
 </div>
 <div class="container">
 <div id="tab-policy" class="tab-content active">
@@ -179,7 +266,7 @@ tr:hover td{background:rgba(108,140,255,.03)}
 <div id="tab-discover" class="tab-content">
 <div class="card"><h2>Route Auto-Discovery — Zero-Code FP Elimination</h2>
 <p style="font-size:11px;color:var(--muted);margin-bottom:12px">
-Auto-detects ALL projects in <code>/opt/beewaf-projects/</code> (Java Spring Boot + Angular), scrapes their routes, and creates FP exceptions automatically. No code changes needed.</p>
+Auto-detects all configured projects (Java Spring Boot + Angular), scrapes their routes, and creates FP exceptions automatically. No code changes needed.</p>
 <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
 <button class="btn btn-primary" onclick="scrapeRoutes()">1. Scrape Routes</button>
 <button class="btn btn-success" onclick="populateFP()">2. Populate FP Exceptions</button>
@@ -231,8 +318,8 @@ Auto-detects ALL projects in <code>/opt/beewaf-projects/</code> (Java Spring Boo
 <h2>Configuration</h2>
 <div class="form-group">
   <label>Attack Threshold (0.0 – 1.0)</label>
-  <input type="number" id="ml-threshold" min="0.1" max="0.99" step="0.01" value="0.65" style="width:120px">
-  <div class="hint">Higher = fewer FPs but may miss attacks. Default: 0.65</div>
+  <input type="number" id="ml-threshold" min="0.1" max="0.99" step="0.01" value="0.70" style="width:120px">
+  <div class="hint">Higher = fewer FPs but may miss attacks. Default: 0.70</div>
 </div>
 <div class="form-group">
   <label>Model Weights (RF / GB)</label>
@@ -292,7 +379,10 @@ Auto-detects ALL projects in <code>/opt/beewaf-projects/</code> (Java Spring Boo
 const API='/fp-dashboard/api';
 let _sigFilter='all',_vioFilter='all';
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
-function showTab(t){document.querySelectorAll('.tab-content').forEach(e=>e.classList.remove('active'));document.querySelectorAll('.nav a').forEach(e=>e.classList.remove('active'));document.getElementById('tab-'+t).classList.add('active');document.getElementById('nav-'+t).classList.add('active');loadTab(t)}
+const VALID_TABS=['policy','signatures','exceptions','violations','blocking','ips','learning','autotune','discover','export','mlengine'];
+function showTab(t,push=true){if(!VALID_TABS.includes(t))t='policy';document.querySelectorAll('.tab-content').forEach(e=>e.classList.remove('active'));document.querySelectorAll('.nav a').forEach(e=>e.classList.remove('active'));const tc=document.getElementById('tab-'+t);const nv=document.getElementById('nav-'+t);if(tc)tc.classList.add('active');if(nv)nv.classList.add('active');if(push&&location.hash!=='#'+t){history.replaceState(null,'','#'+t)}loadTab(t)}
+window.addEventListener('hashchange',()=>{const h=location.hash.replace('#','');showTab(h||'policy',false)});
+window.addEventListener('DOMContentLoaded',()=>{const h=location.hash.replace('#','');if(h&&VALID_TABS.includes(h))showTab(h,false)});
 async function api(p,method,body){const headers={'X-FP-API-Key':window.BEEWAF_FP_API_KEY||''};if(method)headers['Content-Type']='application/json';const o={method:method||'GET',headers,body:body?JSON.stringify(body):undefined};const r=await fetch(API+p,o);if(r.status===401||r.status===403){if(confirm('Auth failed ('+r.status+'). Reset API key and reload?')){window.beewafResetKey()}return{}}return r.json()}
 function fmtTime(ts){if(!ts)return'-';const d=new Date(ts*1000);return d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+' '+d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})}
 function fmtDur(s){if(!s||s<=0)return'-';if(s<60)return Math.round(s)+'s';if(s<3600)return Math.round(s/60)+'m';if(s<86400)return Math.round(s/3600)+'h';return Math.round(s/86400)+'d'}
@@ -540,7 +630,7 @@ async function loadMlEngine(){
       <div class="sub">in collected dataset</div></div>
     <div class="stat-card"><div class="label">Last Trained</div>
       <div class="value" style="font-size:14px">${d.last_trained_at?fmtTime(d.last_trained_at):'Never'}</div>
-      <div class="sub">Attack threshold: ${d.attack_threshold||0.65}</div></div>
+      <div class="sub">Attack threshold: ${d.attack_threshold||0.70}</div></div>
   `;
 
   // Lifecycle display
@@ -1286,7 +1376,7 @@ def _run_populator_sync(force: bool = True):
 @router.post("/api/route-registry/scrape")
 async def api_route_registry_scrape(_api_key: str = Depends(verify_fp_api_key)):
     """
-    Run the route scraper to auto-discover all projects in /opt/beewaf-projects/
+    Run the route scraper to auto-discover all configured projects
     and generate route_database.json. Runs in-process via asyncio.to_thread.
     """
     try:
