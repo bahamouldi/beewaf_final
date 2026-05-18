@@ -3,6 +3,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.security import APIKeyHeader
 import logging
 import os
+import random
 import secrets
 import time
 import json
@@ -235,8 +236,10 @@ ML_MODE = os.environ.get("BEEWAF_ML_MODE", "advanced")
 
 # Sampling rate for normal (non-blocked) requests added to the training dataset
 # 0.05 = 5% of clean requests are stored as label-0 samples
+# Use random.random() instead of a counter to avoid:
+#   - race conditions between async workers
+#   - deterministic sampling that an attacker could exploit
 _ML_NORMAL_SAMPLE_RATE = float(os.environ.get("BEEWAF_ML_SAMPLE_RATE", "0.05"))
-_ml_sample_counter = 0  # rolling counter — no lock needed (approximate is fine)
 
 # API Key Authentication
 API_KEY = os.environ.get("BEEWAF_API_KEY", "changeme-default-key-not-secure")
@@ -2387,14 +2390,14 @@ async def waf_middleware(request: Request, call_next):
     # ── ML normal-traffic sampling ────────────────────────────────────────────
     # Collect a small percentage of clean requests as label-0 (normal) samples
     # so the model learns what legitimate traffic looks like.
+    # Random sampling (not modulo counter) avoids race conditions between async
+    # workers and prevents an attacker from timing requests to evade collection.
     try:
-        if ML_MODE == "advanced" and _ML_NORMAL_SAMPLE_RATE > 0:
-            _ml_sample_counter += 1
-            period = max(1, int(1.0 / _ML_NORMAL_SAMPLE_RATE))
-            if _ml_sample_counter % period == 0:
-                ml_engine.collect_sample(
-                    full_path, body_text, dict(request.headers), method, label=0
-                )
+        if ML_MODE == "advanced" and _ML_NORMAL_SAMPLE_RATE > 0 \
+                and random.random() < _ML_NORMAL_SAMPLE_RATE:
+            ml_engine.collect_sample(
+                full_path, body_text, dict(request.headers), method, label=0
+            )
     except Exception:
         pass
 

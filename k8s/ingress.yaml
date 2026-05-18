@@ -12,8 +12,11 @@ metadata:
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
     nginx.ingress.kubernetes.io/backend-protocol: "HTTP"
     nginx.ingress.kubernetes.io/proxy-body-size: "10m"
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
-    nginx.ingress.kubernetes.io/proxy-send-timeout: "60"
+    # Timeouts allongés pour les opérations longues du FP Dashboard :
+    # /api/ml/train-csic peut prendre ~50s (entraînement RF+GB sur 61k samples)
+    # /api/route-registry/scrape* peut prendre ~5-15s sur certains projets
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
     # cert-manager auto-TLS (décommenter en production)
     # cert-manager.io/cluster-issuer: "letsencrypt-prod"
 spec:

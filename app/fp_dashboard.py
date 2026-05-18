@@ -340,6 +340,7 @@ Auto-detects all configured projects (Java Spring Boot + Angular), scrapes their
 <div id="ml-dataset-display" style="margin-bottom:10px"></div>
 <div style="display:flex;gap:8px;flex-wrap:wrap">
   <button class="btn" onclick="mlSaveDataset()">Save to Disk</button>
+  <button class="btn" onclick="mlReloadDataset()">Reload from Disk</button>
   <button class="btn btn-danger" onclick="mlClearDataset()">Clear Dataset</button>
 </div>
 <div style="margin-top:8px;font-size:10px;color:var(--muted)">
@@ -382,7 +383,6 @@ function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'
 const VALID_TABS=['policy','signatures','exceptions','violations','blocking','ips','learning','autotune','discover','export','mlengine'];
 function showTab(t,push=true){if(!VALID_TABS.includes(t))t='policy';document.querySelectorAll('.tab-content').forEach(e=>e.classList.remove('active'));document.querySelectorAll('.nav a').forEach(e=>e.classList.remove('active'));const tc=document.getElementById('tab-'+t);const nv=document.getElementById('nav-'+t);if(tc)tc.classList.add('active');if(nv)nv.classList.add('active');if(push&&location.hash!=='#'+t){history.replaceState(null,'','#'+t)}loadTab(t)}
 window.addEventListener('hashchange',()=>{const h=location.hash.replace('#','');showTab(h||'policy',false)});
-window.addEventListener('DOMContentLoaded',()=>{const h=location.hash.replace('#','');if(h&&VALID_TABS.includes(h))showTab(h,false)});
 async function api(p,method,body){const headers={'X-FP-API-Key':window.BEEWAF_FP_API_KEY||''};if(method)headers['Content-Type']='application/json';const o={method:method||'GET',headers,body:body?JSON.stringify(body):undefined};const r=await fetch(API+p,o);if(r.status===401||r.status===403){if(confirm('Auth failed ('+r.status+'). Reset API key and reload?')){window.beewafResetKey()}return{}}return r.json()}
 function fmtTime(ts){if(!ts)return'-';const d=new Date(ts*1000);return d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+' '+d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})}
 function fmtDur(s){if(!s||s<=0)return'-';if(s<60)return Math.round(s)+'s';if(s<3600)return Math.round(s/60)+'m';if(s<86400)return Math.round(s/3600)+'h';return Math.round(s/86400)+'d'}
@@ -606,7 +606,7 @@ async function scrapeAndApply(){
 
  function loadTab(t){const loaders={policy:loadPolicy,signatures:loadSignatures,exceptions:loadExceptions,violations:loadViolations,blocking:loadBlocking,ips:loadIPs,learning:loadLearning,autotune:loadAutoTune,discover:loadDiscover,export:loadVersions,mlengine:loadMlEngine};if(loaders[t])loaders[t]()}
  function loadAll(){['policy','signatures','exceptions','violations','blocking','ips','learning','autotune','discover','export','mlengine'].forEach(t=>loadTab(t))}
-document.addEventListener('DOMContentLoaded',()=>{loadPolicy();setInterval(()=>{const a=document.querySelector('.tab-content.active');if(a)loadTab(a.id.replace('tab-',''))},30000)});
+document.addEventListener('DOMContentLoaded',()=>{const h=location.hash.replace('#','');if(h&&VALID_TABS.includes(h)){showTab(h,false)}else{loadPolicy()}setInterval(()=>{const a=document.querySelector('.tab-content.active');if(a)loadTab(a.id.replace('tab-',''))},30000)});
 
 // ═══════════════════ ML ENGINE TAB JS ═══════════════════
 async function loadMlEngine(){
@@ -730,9 +730,15 @@ async function mlSaveDataset(){
 }
 
 async function mlClearDataset(){
-  if(!confirm('Clear all collected samples? This cannot be undone.'))return;
+  if(!confirm('Clear all collected samples from RAM?\n\nThe disk file is NOT deleted — you can restore via "Reload from Disk".'))return;
   const r=await api('/ml/dataset/clear','DELETE');
-  if(r&&r.ok){alert('Cleared '+r.removed+' samples');loadMlEngine();}
+  if(r&&r.ok){alert('Cleared '+r.removed+' samples from RAM\n(Disk file preserved, use "Reload from Disk" to restore)');loadMlEngine();}
+}
+
+async function mlReloadDataset(){
+  const r=await api('/ml/dataset/reload','POST',{});
+  if(r&&r.ok){alert('Dataset reloaded from disk\n'+r.total+' samples ('+r.normal+' normal, '+r.attack+' attack)');loadMlEngine();}
+  else{alert('Reload failed: '+(r.error||'unknown error'));}
 }
 
 async function mlSaveConfig(){
@@ -1597,6 +1603,26 @@ async def api_ml_dataset_clear(_api_key: str = Depends(verify_fp_api_key)):
     """Clear all collected samples from memory (does not delete disk file)."""
     removed = ml_engine.clear_dataset()
     return {"ok": True, "removed": removed}
+
+
+@router.post("/api/ml/dataset/reload")
+async def api_ml_dataset_reload(_api_key: str = Depends(verify_fp_api_key)):
+    """Reload the collected dataset from disk (recovery after accidental Clear)."""
+    if not os.path.exists(_ML_DATASET_PATH):
+        return JSONResponse(
+            status_code=404,
+            content={"ok": False, "error": f"Dataset file not found: {_ML_DATASET_PATH}"},
+        )
+    loaded = ml_engine.load_dataset(_ML_DATASET_PATH)
+    stats = ml_engine.get_dataset_stats()
+    return {
+        "ok": True,
+        "loaded": loaded,
+        "total": stats.get("total", 0),
+        "normal": stats.get("normal", 0),
+        "attack": stats.get("attack", 0),
+        "path": _ML_DATASET_PATH,
+    }
 
 
 @router.put("/api/ml/config")
