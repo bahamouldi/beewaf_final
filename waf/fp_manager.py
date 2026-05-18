@@ -185,13 +185,16 @@ class AttackSignature:
 
     @property
     def confidence(self) -> float:
-        if self.hit_count == 0:
-            return 0.5
+        """Confidence = tp / (tp + fp). Returns 0.0 if no feedback exists yet
+        (not 0.5 which is misleading — it suggested "neutral confidence" even
+        when no user feedback had been collected). UI should treat 0.0 with
+        tp+fp=0 as "no data" rather than "0% confidence in attack detection".
+        """
         tp = self.true_positive_count
         fp = self.false_positive_count
         total = tp + fp
         if total == 0:
-            return 0.5
+            return 0.0
         return tp / total
 
     def should_auto_promote(self) -> bool:
@@ -1041,16 +1044,11 @@ class PolicyManager:
                     category=self._infer_category(reason),
                 )
                 self.policy.signatures[reason] = sig
-            if feedback == FEEDBACK_FP:
-                sig.false_positive_count += 1
-            elif feedback == FEEDBACK_ATTACK:
-                sig.true_positive_count += 1
-            sig_update = {
-                "signature_id": sig.signature_id,
-                "fp_rate": sig.fp_rate,
-                "confidence": sig.confidence,
-            }
-            # v8.2 FIX #4: Backfill — apply feedback to past matching violations
+            # Backfill — apply feedback to past matching violations.
+            # We count first, then increment the signature counter exactly
+            # once per backfilled violation. Previous version incremented +=1
+            # unconditionally then backfilled N violations, which made
+            # false_positive_count drift higher than hit_count (impossible).
             for v in self.violations:
                 if v.feedback != FEEDBACK_UNDECIDED:
                     continue
@@ -1073,6 +1071,18 @@ class PolicyManager:
                 if matched_violation is None:
                     matched_violation = v
                 backfilled += 1
+            # Increment signature counter by the number of violations actually
+            # marked (1:1 with hits) — bounded by hit_count by definition.
+            if backfilled > 0:
+                if feedback == FEEDBACK_FP:
+                    sig.false_positive_count += backfilled
+                elif feedback == FEEDBACK_ATTACK:
+                    sig.true_positive_count += backfilled
+            sig_update = {
+                "signature_id": sig.signature_id,
+                "fp_rate": sig.fp_rate,
+                "confidence": sig.confidence,
+            }
         self._maybe_auto_tune(reason)
         self._schedule_save()
         sig_update["backfilled_violations"] = backfilled

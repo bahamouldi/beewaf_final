@@ -226,6 +226,7 @@ tbody tr:last-child td{border-bottom:none}
 <h2 style="margin:0;font-size:14px">Attack Signatures</h2>
 <div style="display:flex;gap:8px;align-items:center">
 <input class="search" id="sig-search" placeholder="Search signatures..." oninput="loadSignatures()">
+<button class="btn" onclick="recomputeSigCounters()" title="Recalcule fp_count et tp_count depuis la liste des violations (source of truth). Utile si les compteurs ont dérivé.">↻ Recompute counters</button>
 <button class="btn btn-primary" onclick="showModal('signature')">+ Staging Rule</button>
 </div>
 </div>
@@ -426,7 +427,7 @@ const d=await api('/signatures?limit=100&mode='+(_sigFilter==='all'?'':_sigFilte
 const q=(document.getElementById('sig-search')||{}).value||'';
 let h='';
 for(const s of d){if(q&&!s.signature_id.includes(q)&&!s.name.includes(q))continue;
-h+=`<tr><td><span class="tag">${esc(s.signature_id)}</span> ${esc(s.name)}</td><td>${esc(s.category)||'-'}</td><td>${modeBadge(s.mode)}</td><td>${sevBadge(s.severity)}</td><td>${s.hit_count}</td><td>${fpBadge(s.fp_rate)}</td><td>${(s.confidence*100).toFixed(0)}%</td><td class="actions">
+h+=`<tr><td><span class="tag">${esc(s.signature_id)}</span> ${esc(s.name)}</td><td>${esc(s.category)||'-'}</td><td>${modeBadge(s.mode)}</td><td>${sevBadge(s.severity)}</td><td>${s.hit_count}</td><td>${fpBadge(s.fp_rate)}</td><td>${((s.true_positive_count||0)+(s.false_positive_count||0))===0?'<span style="color:var(--muted)">—</span>':(s.confidence*100).toFixed(0)+'%'}</td><td class="actions">
 ${s.mode==='staging'?`<button class="btn btn-sm btn-success" onclick="setSigMode('${esc(s.signature_id)}','enabled')">Enable</button>`:''}
 ${s.mode==='enabled'?`<button class="btn btn-sm" onclick="setSigMode('${esc(s.signature_id)}','staging')">Stage</button><button class="btn btn-sm btn-danger" onclick="setSigMode('${esc(s.signature_id)}','disabled')">Disable</button>`:''}
 ${s.mode==='disabled'?`<button class="btn btn-sm btn-success" onclick="setSigMode('${esc(s.signature_id)}','enabled')">Enable</button>`:''}
@@ -434,6 +435,12 @@ ${s.mode==='disabled'?`<button class="btn btn-sm btn-success" onclick="setSigMod
 document.querySelector('#sig-table tbody').innerHTML=h||'<tr><td colspan="8" class="empty">No signatures</td></tr>'}
 
 async function setSigMode(id,mode){await api('/signatures/'+id+'/mode','PUT',{mode});loadSignatures()}
+async function recomputeSigCounters(){
+  if(!confirm('Recalcule false_positive_count et true_positive_count pour TOUTES les signatures depuis la liste des violations.\n\nUtilisez ce bouton si vous voyez des chiffres incohérents (fp_count > hits par exemple).\n\nContinuer ?'))return;
+  const r=await api('/signatures/recompute-counters','POST',{});
+  if(r&&r.ok){alert('✅ Recompute terminé\n'+r.signatures_fixed+' signature(s) corrigée(s)');loadSignatures()}
+  else{alert('❌ Recompute failed: '+(r.error||'unknown'))}
+}
 
 async function loadExceptions(){
 const d=await api('/exceptions');
@@ -964,6 +971,44 @@ async def api_set_signature_mode(signature_id: str, request: Request, _api_key: 
     if not sig:
         return JSONResponse(status_code=404, content={"error": "not found"})
     return {"ok": True, "mode": sig.mode}
+
+
+@router.post("/api/signatures/recompute-counters")
+async def api_recompute_signature_counters(_api_key: str = Depends(verify_fp_api_key)):
+    """Recompute false_positive_count and true_positive_count for ALL signatures
+    based on the actual violations list (source of truth). Use this to fix
+    drift caused by historical bugs (e.g. fp_count > hit_count).
+    """
+    mgr = fp_manager.get_manager()
+    fixed = []
+    with mgr._lock:
+        # Build per-signature counts from violations
+        from collections import defaultdict
+        fp_counts = defaultdict(int)
+        tp_counts = defaultdict(int)
+        for v in mgr.violations:
+            if v.feedback == "false_positive":
+                fp_counts[v.reason] += 1
+            elif v.feedback == "confirmed_attack":
+                tp_counts[v.reason] += 1
+        # Apply to signatures
+        for sig_id, sig in mgr.policy.signatures.items():
+            old_fp = sig.false_positive_count
+            old_tp = sig.true_positive_count
+            new_fp = fp_counts.get(sig_id, 0)
+            new_tp = tp_counts.get(sig_id, 0)
+            if old_fp != new_fp or old_tp != new_tp:
+                sig.false_positive_count = new_fp
+                sig.true_positive_count = new_tp
+                fixed.append({
+                    "signature_id": sig_id,
+                    "old_fp": old_fp, "new_fp": new_fp,
+                    "old_tp": old_tp, "new_tp": new_tp,
+                    "hit_count": sig.hit_count,
+                })
+        mgr.policy.updated_at = time.time()
+        mgr._schedule_save()
+    return {"ok": True, "signatures_fixed": len(fixed), "details": fixed}
 
 
 # --- Exceptions ---
