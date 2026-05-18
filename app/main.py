@@ -838,6 +838,18 @@ async def waf_middleware(request: Request, call_next):
     # Combine path and query for WAF checking
     full_path = f"{path}?{query_string}" if query_string else path
 
+    # v8.32: Record exception path hits — increments hit_count on every
+    # policy.exception whose scope_value matches the current path. This
+    # populates the "Hits" column of the Exceptions UI tab with real
+    # traffic stats (previously stuck at 0 because exception_count was
+    # only incremented inside check_exception() which runs only when a
+    # signature blocks AND the reason is in SOFT_FP_CATEGORIES — a
+    # condition that's essentially never met by real signature rules).
+    try:
+        fp_manager.get_manager().record_path_hits(path)
+    except Exception:
+        pass
+
     # /health and internal /metrics are handled in the early skip above (before ip-blacklist).
 
     # v7.0: FP Dashboard — bypass WAF only for authenticated requests.

@@ -878,6 +878,39 @@ class PolicyManager:
                     return exc
         return None
 
+    def record_path_hits(self, url: str) -> int:
+        """Increment hit_count on every policy exception whose scope matches the URL path.
+        Unlike check_exception(), this is called for ALL inbound requests (not just blocked
+        ones) so the Exceptions UI tab reflects real traffic on auto-discovered routes.
+        Returns the number of exceptions whose counter was incremented.
+        Safe to call on every request (parses path once, scope_value is a fixed string).
+        """
+        if not url:
+            return 0
+        clean_path = url.split("?")[0].rstrip("/") or "/"
+        now = time.time()
+        bumped = 0
+        with self._lock:
+            for exc in self.policy.exceptions.values():
+                # Only url_wildcard scopes (auto-discovered route exceptions)
+                if exc.scope_type != "url_wildcard":
+                    continue
+                sv = exc.scope_value or ""
+                if sv.endswith("*"):
+                    prefix = sv[:-1].rstrip("/")
+                    if not prefix:
+                        continue
+                    if clean_path == prefix or clean_path.startswith(prefix + "/") or clean_path.startswith(prefix + "?"):
+                        exc.hit_count += 1
+                        exc.last_hit_at = now
+                        bumped += 1
+                elif sv:
+                    if clean_path == sv.rstrip("/"):
+                        exc.hit_count += 1
+                        exc.last_hit_at = now
+                        bumped += 1
+        return bumped
+
     def list_exceptions(
         self, status: Optional[str] = None, scope_type: Optional[str] = None
     ) -> List[dict]:
