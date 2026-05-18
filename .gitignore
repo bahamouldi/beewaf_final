@@ -13,3 +13,11 @@ k8s/base/secrets.local.yaml
 
 # Grafana token — régénérer localement
 # .mcp.json
+
+# Build artifacts / external binaries (not versioned)
+jenkins-cli.jar
+test-results.xml
+*.test-results.xml
+
+# Large datasets (>100MB - use Git LFS or external storage)
+data/yangyang_web_attacks.csv

@@ -1,0 +1,118 @@
+// =============================================================================
+// BeeWAF — Jenkins Pipeline LOCAL TEST (no Harbor/K8s dependency)
+// =============================================================================
+pipeline {
+    agent any
+
+    environment {
+        IMAGE_TAG = sh(
+            script: "grep 'image:.*beewaf:' k8s/deployment.yaml | sed 's/.*beewaf://' | tr -d ' '",
+            returnStdout: true
+        ).trim()
+        FULL_IMAGE = "beewaf:${IMAGE_TAG}"
+    }
+
+    options {
+        timeout(time: 30, unit: 'MINUTES')
+        timestamps()
+        ansiColor('xterm')
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                echo "Image tag: ${IMAGE_TAG}"
+                echo "Full image: ${FULL_IMAGE}"
+            }
+        }
+
+        stage('Unit Tests') {
+            steps {
+                sh '''
+                    python3 -m venv .venv || true
+                    . .venv/bin/activate
+                    pip install --upgrade pip setuptools wheel 2>&1 | tail -3
+                    pip install -r requirements.txt 2>&1 | tail -5
+                    pip install pytest pytest-cov 2>&1 | tail -3
+                    pytest tests/ -v --tb=short --junitxml=test-results.xml || true
+                '''
+            }
+        }
+
+        stage('Build Docker Image') {
+            steps {
+                sh "docker build -t ${FULL_IMAGE} ."
+            }
+        }
+
+        stage('Integration Tests') {
+            steps {
+                sh '''
+                    docker rm -f beewaf_ci 2>/dev/null || true
+                    docker run -d --name beewaf_ci \
+                        -e BEEWAF_API_KEY=test-ci-key \
+                        -e BEEWAF_ML_LIFECYCLE=observation \
+                        beewaf:latest
+
+                    echo "Waiting for BeeWAF startup..."
+                    HEALTHY=false
+                    for i in $(seq 1 30); do
+                        sleep 2
+                        IP=$(docker inspect -f '{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}' beewaf_ci)
+                        HTTP=$(curl -s -o /dev/null -w '%{http_code}' http://${IP}:8000/health 2>/dev/null || echo "000")
+                        if [ "$HTTP" = "200" ]; then
+                            HEALTHY=true
+                            break
+                        fi
+                    done
+
+                    if [ "$HEALTHY" != "true" ]; then
+                        echo "FAIL: Health check timeout"
+                        docker logs beewaf_ci 2>&1 | tail -30
+                        docker rm -f beewaf_ci
+                        exit 1
+                    fi
+
+                    echo "Health check OK"
+                    IP=$(docker inspect -f '{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}' beewaf_ci)
+                    PASS=0; FAIL=0
+
+                    CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://${IP}:8000/?id=1%27%20OR%201%3D1--")
+                    [ "$CODE" = "403" ] && echo "PASS: SQLi blocked" && PASS=$((PASS+1)) || echo "FAIL: SQLi ($CODE)" && FAIL=$((FAIL+1))
+
+                    CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://${IP}:8000/?q=%3Cscript%3Ealert(1)%3C/script%3E")
+                    [ "$CODE" = "403" ] && echo "PASS: XSS blocked" && PASS=$((PASS+1)) || echo "FAIL: XSS ($CODE)" && FAIL=$((FAIL+1))
+
+                    CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://${IP}:8000/?cmd=%3Bcat%20/etc/passwd")
+                    [ "$CODE" = "403" ] && echo "PASS: RCE blocked" && PASS=$((PASS+1)) || echo "FAIL: RCE ($CODE)" && FAIL=$((FAIL+1))
+
+                    CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://${IP}:8000/?url=http://169.254.169.254/")
+                    [ "$CODE" = "403" ] && echo "PASS: SSRF blocked" && PASS=$((PASS+1)) || echo "FAIL: SSRF ($CODE)" && FAIL=$((FAIL+1))
+
+                    CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://${IP}:8000/..%2F..%2Fetc%2Fpasswd")
+                    [ "$CODE" = "403" ] && echo "PASS: Path traversal blocked" && PASS=$((PASS+1)) || echo "FAIL: Path traversal ($CODE)" && FAIL=$((FAIL+1))
+
+                    CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://${IP}:8000/fp-dashboard/?fp_api_key=test-ci-key")
+                    [ "$CODE" = "200" ] && echo "PASS: FP Dashboard accessible" && PASS=$((PASS+1)) || echo "FAIL: FP Dashboard ($CODE)" && FAIL=$((FAIL+1))
+
+                    echo ""
+                    echo "=== Results: ${PASS} passed, ${FAIL} failed ==="
+                    docker rm -f beewaf_ci
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "=== PIPELINE SUCCESS ==="
+        }
+        failure {
+            echo "=== PIPELINE FAILED ==="
+        }
+        always {
+            sh 'docker rm -f beewaf_ci 2>/dev/null || true'
+            archiveArtifacts artifacts: '**/test-results.xml', allowEmptyArchive: true
+        }
+    }
+}

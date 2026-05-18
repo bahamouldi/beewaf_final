@@ -1,0 +1,11 @@
+<?xml version='1.1' encoding='UTF-8'?>
+<flow-definition plugin="workflow-job">
+  <definition class="org.jenkinsci.plugins.workflow.cps.CpsScmFlowDefinition" plugin="workflow-cps">
+    <scm class="hudson.scm.NullSCM"/>
+    <scriptPath>Jenkinsfile.local</scriptPath>
+  </definition>
+  <triggers/>
+  <disabled>false</disabled>
+  <displayName>BeeWAF Pipeline (Local Test)</displayName>
+  <description>Pipeline de test local BeeWAF - Build + Unit Tests + Integration Tests</description>
+</flow-definition>
