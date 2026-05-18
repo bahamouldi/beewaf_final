@@ -348,7 +348,13 @@ class RouteRegistry:
 
     def is_fp_exception_match(
         self, reason: str, url: str, body: str = ""
-    ) -> bool:
+    ) -> Optional[str]:
+        """Returns the matched prefix (str) if exception matches, else None.
+        Previously returned bool — now returns Optional[str] so callers can
+        find and increment the corresponding policy.exceptions[id].hit_count
+        (the scope_value of that exception is typically `<prefix>*`).
+        Callers using `if is_fp_exception_match(...):` still work (truthy str).
+        """
         """
         Check if a blocked request matches an auto-generated FP exception.
 
@@ -402,7 +408,7 @@ class RouteRegistry:
                         if reason in exc.categories_to_ignore:
                             # FIX: Double-check — don't allow severe categories
                             if reason in _SOFT_FP_CATEGORIES:
-                                return True
+                                return prefix
                         # Upload endpoints: ignore only soft FP categories (CSV/lot data)
                         # FIX v8.26: do NOT bypass severe categories (SQLi, XSS, RCE, etc.)
                         if exc.exc_type == "upload_endpoint" or (
@@ -410,23 +416,23 @@ class RouteRegistry:
                             and clean_path in self._upload_endpoints
                         ):
                             if reason in _SOFT_FP_CATEGORIES:
-                                return True
+                                return prefix
 
             # Also check if the path is a known route
             # FIX v8.14: Only bypass for explicit soft FP categories (decorative/formatting)
             # Everything else is treated as an attack — no more regex-* wildcard bypass.
             if clean_path in self._safe_exact:
                 if reason in _SOFT_FP_CATEGORIES:
-                    return True
+                    return clean_path
             # Check prefix match
             parts = clean_path.strip("/").split("/")
             for i in range(1, min(len(parts) + 1, 4)):
                 prefix = "/" + "/".join(parts[:i])
                 if prefix in self._safe_prefixes:
                     if reason in _SOFT_FP_CATEGORIES:
-                        return True
+                        return prefix
 
-        return False
+        return None
 
     def get_route_stats(self) -> dict:
         """Get route registry statistics."""
@@ -491,7 +497,7 @@ def is_known_fe_domain(host: str) -> bool:
     return get_registry().is_known_fe_domain(host)
 
 
-def is_fp_exception_match(reason: str, url: str, body: str = "") -> bool:
+def is_fp_exception_match(reason: str, url: str, body: str = "") -> Optional[str]:
     return get_registry().is_fp_exception_match(reason, url, body)
 
 

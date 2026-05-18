@@ -324,8 +324,28 @@ def _is_regex_false_positive(reason: str, url: str, body: str) -> bool:
 
     v8.0: Delegates to RouteRegistry which auto-generates FP exceptions
     from scraped application routes (IDTS + Kairos backends + frontends).
+    v8.31: When the route_registry matches, also increment the corresponding
+    `policy.exceptions[id].hit_count` (looked up by scope_value = "<prefix>*")
+    so the Exceptions UI tab shows real usage statistics instead of 0.
     """
-    return route_registry.is_fp_exception_match(reason, url, body)
+    matched_prefix = route_registry.is_fp_exception_match(reason, url, body)
+    if matched_prefix:
+        try:
+            # Find matching policy exception by scope_value (e.g. "/adress*")
+            # and increment its hit_count. Multiple exceptions can share the
+            # same prefix across projects — increment all of them.
+            mgr = fp_manager.get_manager()
+            scope_to_match = matched_prefix + "*"
+            now = time.time()
+            with mgr._lock:
+                for exc in mgr.policy.exceptions.values():
+                    if exc.scope_value == scope_to_match:
+                        exc.hit_count += 1
+                        exc.last_hit_at = now
+        except Exception:
+            pass
+        return True
+    return False
 
 
 # ==================== END FALSE POSITIVE FILTER ====================

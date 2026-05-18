@@ -1209,7 +1209,11 @@ class PolicyManager:
     def is_trusted_ip(self, ip: str) -> bool:
         with self._lock:
             tip = self.policy.trusted_ips.get(ip)
-            return tip is not None and tip.is_active()
+            if tip is None or not tip.is_active():
+                return False
+            # v8.31: track usage so the IPs UI shows real activity instead of 0
+            tip.hit_count += 1
+            return True
 
     def add_disallowed_ip(
         self,
@@ -1234,7 +1238,12 @@ class PolicyManager:
     def is_disallowed_ip(self, ip: str) -> bool:
         with self._lock:
             dip = self.policy.disallowed_ips.get(ip)
-            return dip is not None and dip.is_active()
+            if dip is None or not dip.is_active():
+                return False
+            # v8.31: track every blocked request so the IPs UI shows real
+            # blocking activity instead of 0 everywhere.
+            dip.block_count += 1
+            return True
 
     def list_trusted_ips(self) -> List[dict]:
         with self._lock:
