@@ -456,8 +456,10 @@ async function rejectExc(id){await api('/exceptions/'+id+'/reject','POST');loadE
 async function deleteExc(id){if(!confirm('Delete?'))return;await api('/exceptions/'+id,'DELETE');loadExceptions()}
 
 async function loadViolations(){
-const fb=_vioFilter==='all'?'':_vioFilter;
-const d=await api('/violations?limit=50'+(fb?'&feedback='+fb:''));
+// Map UI shortcuts to API feedback values
+const FB_MAP={fp:'false_positive',attack:'confirmed_attack',undecided:'undecided'};
+const fb=_vioFilter==='all'?'':(FB_MAP[_vioFilter]||_vioFilter);
+const d=await api('/violations?limit=500'+(fb?'&feedback='+fb:''));
 let h='';
 for(const v of d){const act=v.feedback==='undecided'?
 `<button class="btn btn-sm btn-danger" onclick="markFP('${v.violation_id}')">FP</button><button class="btn btn-sm btn-success" onclick="markAttack('${v.violation_id}')">Attack</button>`:
@@ -1072,6 +1074,7 @@ async def api_delete_exception(exc_id: str, _api_key: str = Depends(verify_fp_ap
 @router.get("/api/violations")
 async def api_list_violations(
     limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
     reason: Optional[str] = None,
     violation_type: Optional[str] = None,
     feedback: Optional[str] = None,
@@ -1079,6 +1082,7 @@ async def api_list_violations(
 ):
     return fp_manager.get_manager().list_violations(
         limit=limit,
+        offset=offset,
         reason=reason,
         violation_type=violation_type,
         feedback=feedback,

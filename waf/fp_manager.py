@@ -1098,6 +1098,7 @@ class PolicyManager:
     def list_violations(
         self,
         limit: int = 100,
+        offset: int = 0,
         reason: Optional[str] = None,
         violation_type: Optional[str] = None,
         feedback: Optional[str] = None,
@@ -1105,6 +1106,7 @@ class PolicyManager:
     ) -> List[dict]:
         with self._lock:
             result = []
+            skipped = 0
             for v in reversed(self.violations):
                 if reason and v.reason != reason:
                     continue
@@ -1113,6 +1115,9 @@ class PolicyManager:
                 if feedback and v.feedback != feedback:
                     continue
                 if since and v.timestamp < since:
+                    continue
+                if skipped < offset:
+                    skipped += 1
                     continue
                 result.append(asdict(v))
                 if len(result) >= limit:
