@@ -1,4 +1,18 @@
 services:
+  beewaf:
+    image: beewaf:k8s
+    container_name: beewaf
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - BEEWAF_ML_MODE=advanced
+      - BEEWAF_ML_LIFECYCLE=observation
+      - BEEWAF_RATE_LIMIT_MAX=500
+      - BEEWAF_RATE_LIMIT_WINDOW=60
+    networks:
+      - beewaf-mon
+
   prometheus:
     image: prom/prometheus:latest
     container_name: beewaf-prometheus
@@ -11,22 +25,23 @@ services:
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.path=/prometheus'
-      - '--storage.tsdb.retention.time=30d'
+      - '--storage.tsdb.retention.time=7d'
       - '--web.enable-lifecycle'
     networks:
-      - beewaf-network
+      - beewaf-mon
+    depends_on:
+      - beewaf
 
   grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:11.2.0
     container_name: beewaf-grafana
     restart: unless-stopped
     ports:
       - "3000:3000"
     environment:
       - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=beewaf-grafana-2026
+      - GF_SECURITY_ADMIN_PASSWORD=admin
       - GF_USERS_ALLOW_SIGN_UP=false
-      - GF_FEATURE_TOGGLES_ENABLE=publicDashboards
       - GF_AUTH_ANONYMOUS_ENABLED=false
       - GF_SERVER_ROOT_URL=http://localhost:3000
     volumes:
@@ -34,7 +49,7 @@ services:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
     networks:
-      - beewaf-network
+      - beewaf-mon
     depends_on:
       - prometheus
 
@@ -43,5 +58,5 @@ volumes:
   grafana_data:
 
 networks:
-  beewaf-network:
-    external: true
+  beewaf-mon:
+    driver: bridge

@@ -1,8 +1,9 @@
 global:
   scrape_interval: 5s
+  evaluation_interval: 5s
 
 scrape_configs:
   - job_name: beewaf
     static_configs:
-      - targets: [beewaf-mock:8500]
+      - targets: [beewaf:8000]
     metrics_path: /metrics
