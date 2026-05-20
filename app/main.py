@@ -299,18 +299,22 @@ def startup_event():
     RULES_COUNT.set(len(rules.list_rules()))
     MODEL_LOADED.set(1 if os.path.exists(MODEL_PATH) else 0)
 
-    # v8.34: Initialize FP/Attack counters from persisted feedback data
+    # v8.35: Initialize FP/Attack counters from persisted feedback data
     # so Grafana shows correct values even after pod restart
     try:
         mgr = fp_manager.get_manager()
-        for v in mgr._violations.values():
-            fb = v.get("feedback", "undecided")
-            reason = v.get("reason", "unknown")
-            if fb == "false_positive":
+        fp_count = 0
+        attack_count = 0
+        for v in mgr.violations:
+            reason = v.reason or "unknown"
+            if v.feedback == "false_positive":
                 FP_TOTAL.labels(reason=reason).inc()
-            elif fb == "confirmed_attack":
+                fp_count += 1
+            elif v.feedback == "confirmed_attack":
                 ATTACK_CONFIRMED_TOTAL.labels(reason=reason).inc()
-        log.info("Initialized FP/Attack counters from %d persisted violations", len(mgr._violations))
+                attack_count += 1
+        log.info("Initialized FP/Attack counters: %d FP, %d attacks from %d violations",
+                 fp_count, attack_count, len(mgr.violations))
     except Exception as e:
         log.warning("Failed to initialize FP/Attack counters: %s", e)
 
