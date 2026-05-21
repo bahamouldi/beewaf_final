@@ -1016,9 +1016,11 @@ def _is_safe_request(path: str, body: str) -> bool:
         _qs_raw = (path or "").split("?", 1)[1]
         _qs_decoded = _urlp.unquote_plus(_qs_raw)
         # Raw attack characters in decoded query
-        _RAW_ATTACK = ("<", ">", "'", '"', "`", ";", "|", "../", "--", "/*", "*/", "$(", "${",
+        _RAW_ATTACK = ("<", ">", "'", '"', "`", ";", "|", "../", "..\\", "--", "/*", "*/", "$(", "${",
+                       "{{", "{%", "}}", "%}",  # SSTI (Jinja2/Twig)
                        "169.254.169.254", "127.0.0.1", "0.0.0.0", "localhost", "[::1]",
-                       "file://", "gopher://", "dict://", "ftp://", "ldap://",)
+                       "file://", "gopher://", "dict://", "ftp://", "ldap://", "php://",
+                       "powershell", "cmd.exe", "cmd /c", "cmd/c",)
         # URL-encoded attack chars (covers evasion when raw chars are encoded)
         _ENCODED_ATTACK = (
             "%3c", "%3e", "%3C", "%3E",  # < >
@@ -1030,6 +1032,32 @@ def _is_safe_request(path: str, body: str) -> bool:
         )
         if any(s in _qs_decoded for s in _RAW_ATTACK) or any(s in _qs_raw for s in _ENCODED_ATTACK):
             return False  # Force full WAF scan — don't trust route registry
+
+    # FIX v8.25: Check body and headers for attack patterns BEFORE the
+    # route_registry shortcut.  A known route with an attack payload in
+    # its body or headers is NOT safe — it must go through full WAF scan.
+    if body:
+        import urllib.parse as _urlp_body
+        _body_decoded = _urlp_body.unquote_plus(body)
+        _body_lower = _body_decoded.lower()
+        _BODY_ATTACK = (
+            "<", ">", "'", '"', "`", ";", "|", "../", "..\\",
+            "--", "/*", "*/", "$(", "${", "{{", "{%", "}}", "%}",
+            "php://", "powershell", "cmd.exe", "cmd /c", "cmd/c",
+            "\\n", "\\r", "\\x", "%00",
+        )
+        if any(s in _body_decoded for s in _BODY_ATTACK):
+            return False  # Force full WAF scan — body contains attack chars
+        # Check for SQL/NoSQL/SSTI keywords in body
+        _BODY_KEYWORDS = (
+            "union select", "select ", " from ", "insert into",
+            "update ", "delete from", "drop ", "case when",
+            "$ne", "$gt", "$lt", "$regex", "$where",
+            "__proto__", "constructor[", "prototype[",
+            "rO0AB", "aced0005",
+        )
+        if any(k in _body_lower for k in _BODY_KEYWORDS):
+            return False
 
     # v8.0: Check RouteRegistry first (covers all IDTS + Kairos routes)
     try:
@@ -1195,8 +1223,16 @@ def _is_safe_request(path: str, body: str) -> bool:
             "|",
             ";",
             "../",
+            "..\\",
             "--",
             "/*",
+            "{{",
+            "{%",
+            "}}",
+            "%}",
+            "php://",
+            "powershell",
+            "cmd.exe",
             "&&",
             "||",
             "\n",
@@ -1355,10 +1391,25 @@ def check_regex_rules(
             ),
             "ssrf",
         ),
+        # === V-8.25 Bypass fixes (external pentest 2026-05-21) ===
+        # Windows path traversal: ..\, ....//
+        (re.compile(r"(?:\.\.[/\\]){2,}", 0), "path-traversal"),
+        (re.compile(r"\.\.\\.+(?:etc|windows|win\.ini|boot\.ini|passwd)", re.I), "path-traversal"),
+        # PHP wrappers: php://filter, php://input, etc.
+        (re.compile(r"php://(?:filter|input|data|expect|fd|memory|temp)", re.I), "php-wrapper"),
+        # PowerShell / Windows cmd injection
+        (re.compile(r"\b(?:powershell|pwsh)\b.*(?:-[ecw]|invoke-|iex\b|new-object|downloadstring|webclient)", re.I), "cmd-injection"),
+        (re.compile(r"\bcmd(?:\.exe)?\s*(?:/c|/k|/r)\b", re.I), "cmd-injection"),
+        # Webshell upload patterns in body (multipart file names)
+        (re.compile(r'filename\s*=\s*["\']?[^"\']*\.(?:php[345s]?|phtml|asp|aspx|jsp|jspx|cgi|pl|py|rb|sh|bash|cmd|bat|ps1)\b', re.I), "webshell-upload"),
     ]
 
     # Malicious header patterns that should ALWAYS be blocked, even on ALLOW_PATHS
     MALICIOUS_HEADER_PATTERNS = [
+        # === V-8.25: HTTP request smuggling ===
+        (re.compile(r"Transfer-Encoding\s*:\s*chunked", re.I), "http-smuggling"),
+        (re.compile(r"Transfer-Encoding\s*:.*,\s*chunked", re.I), "http-smuggling"),
+        (re.compile(r"Transfer-Encoding\s*:\s*(?:identity|compress|deflate|gzip)\s*,\s*chunked", re.I), "http-smuggling"),
         # Cache poisoning with malicious domains
         (
             re.compile(
