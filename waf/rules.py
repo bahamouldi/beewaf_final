@@ -1020,7 +1020,9 @@ def _is_safe_request(path: str, body: str) -> bool:
                        "{{", "{%", "}}", "%}",  # SSTI (Jinja2/Twig)
                        "169.254.169.254", "127.0.0.1", "0.0.0.0", "localhost", "[::1]",
                        "file://", "gopher://", "dict://", "ftp://", "ldap://", "php://",
-                       "powershell", "cmd.exe", "cmd /c", "cmd/c",)
+                       "powershell", "cmd.exe", "cmd /c", "cmd/c",
+                       ".php.", ".asp.", ".aspx.", ".jsp.", ".phtml.",  # double-ext webshell
+                       )
         # URL-encoded attack chars (covers evasion when raw chars are encoded)
         _ENCODED_ATTACK = (
             "%3c", "%3e", "%3C", "%3E",  # < >
@@ -1044,6 +1046,8 @@ def _is_safe_request(path: str, body: str) -> bool:
             "<", ">", "'", '"', "`", ";", "|", "../", "..\\",
             "--", "/*", "*/", "$(", "${", "{{", "{%", "}}", "%}",
             "php://", "powershell", "cmd.exe", "cmd /c", "cmd/c",
+            ".php.", ".php5.", ".phtml.", ".asp.", ".aspx.", ".jsp.",  # double-ext webshell
+            ".jspx.", ".cgi.", ".pl.", ".py.", ".rb.", ".sh.", ".cmd.", ".bat.", ".ps1.",
             "\\n", "\\r", "\\x", "%00",
         )
         if any(s in _body_decoded for s in _BODY_ATTACK):
@@ -1401,7 +1405,12 @@ def check_regex_rules(
         (re.compile(r"\b(?:powershell|pwsh)\b.*(?:-[ecw]|invoke-|iex\b|new-object|downloadstring|webclient)", re.I), "cmd-injection"),
         (re.compile(r"\bcmd(?:\.exe)?\s*(?:/c|/k|/r)\b", re.I), "cmd-injection"),
         # Webshell upload patterns in body (multipart file names)
+        # Match exact extension: shell.php
         (re.compile(r'filename\s*=\s*["\']?[^"\']*\.(?:php[345s]?|phtml|asp|aspx|jsp|jspx|cgi|pl|py|rb|sh|bash|cmd|bat|ps1)\b', re.I), "webshell-upload"),
+        # Match double extension bypass: shell.php.jpg, shell.asp.png, etc.
+        (re.compile(r'filename\s*=\s*["\']?[^"\']*\.(?:php[345s]?|phtml|asp|aspx|jsp|jspx|cgi|pl|py|rb|sh|bash|cmd|bat|ps1)\.', re.I), "webshell-upload"),
+        # Match null-byte bypass: shell.php%00.jpg, shell.php\x00.jpg
+        (re.compile(r'filename\s*=\s*["\']?[^"\']*\.(?:php[345s]?|phtml|asp|aspx|jsp|jspx|cgi|pl|py|rb|sh|bash|cmd|bat|ps1)(?:%00|\\x00)', re.I), "webshell-upload"),
     ]
 
     # Malicious header patterns that should ALWAYS be blocked, even on ALLOW_PATHS
