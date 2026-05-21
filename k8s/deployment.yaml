@@ -11,7 +11,7 @@ metadata:
   namespace: beewaf
   labels:
     app: beewaf
-    version: v8.36
+    version: v8.37
 spec:
   replicas: 1
   revisionHistoryLimit: 3
@@ -27,7 +27,7 @@ spec:
     metadata:
       labels:
         app: beewaf
-        version: v8.36
+        version: v8.37
       annotations:
         co.elastic.logs/enabled: "true"
         co.elastic.logs/json.keys_under_root: "true"
