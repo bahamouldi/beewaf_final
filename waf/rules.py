@@ -1547,6 +1547,49 @@ def check_regex_rules(
     decoded_path_plus = urllib.parse.unquote_plus(path or "") if path else ""
     decoded_body_plus = urllib.parse.unquote_plus(body or "") if body else ""
 
+    # FIX v8.37b: Strip multipart boundaries and part headers to avoid FP
+    # on CRLF/sqli rules that match boundary dashes and Content-Type headers.
+    # We keep filenames and field values for attack scanning.
+    _ct = (headers or {}).get("content-type", "") or (headers or {}).get("Content-Type", "") or ""
+    if "multipart/form-data" in _ct:
+        _boundary = None
+        for _seg in _ct.split(";"):
+            _seg = _seg.strip()
+            if _seg.lower().startswith("boundary="):
+                _boundary = _seg.split("=", 1)[1].strip().strip('"')
+                break
+        if _boundary:
+            def _strip_multipart(raw_body: str, boundary: str) -> str:
+                """Extract only field values + filenames from multipart body."""
+                parts = raw_body.split("--" + boundary)
+                cleaned_parts = []
+                for part in parts:
+                    if not part or part.strip() == "--":
+                        continue  # skip preamble and closing boundary
+                    # Split headers from body within each part
+                    if "\r\n\r\n" in part:
+                        part_headers, part_body = part.split("\r\n\r\n", 1)
+                    elif "\n\n" in part:
+                        part_headers, part_body = part.split("\n\n", 1)
+                    else:
+                        part_body = part
+                        part_headers = ""
+                    # Keep filename= values (attack vector) but strip
+                    # the structural Content-Disposition/Content-Type lines
+                    import re as _re_mp
+                    fn_match = _re_mp.search(r'filename\s*=\s*["\']?([^"\';\r\n]*)', part_headers)
+                    if fn_match:
+                        cleaned_parts.append("filename=" + fn_match.group(1))
+                    # Always keep the part body (field value / file content)
+                    stripped_body = part_body.rstrip("-\r\n ")
+                    if stripped_body:
+                        cleaned_parts.append(stripped_body)
+                return " ".join(cleaned_parts)
+
+            body = _strip_multipart(body, _boundary)
+            decoded_body = _strip_multipart(decoded_body, _boundary)
+            decoded_body_plus = _strip_multipart(decoded_body_plus, _boundary)
+
     # Check original, unquote-decoded, and unquote_plus-decoded versions
     target = " ".join([path or "", body or "", _headers_to_text(headers or {})])
     decoded_target = " ".join(

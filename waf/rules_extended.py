@@ -632,7 +632,7 @@ WAF_BYPASS = [
     r"(?i)(?:x-forwarded-for|x-real-ip|x-client-ip|x-originating-ip|cf-connecting-ip|true-client-ip)\s*:\s*(?:127\.0\.0\.1|::1|localhost)",
     # Comment-based bypass
     r"(?i)/\*!(?:00000|50000|40100|40101).*\*/",
-    r"(?i)--\s*$",  # SQL comment at end
+    r"(?i)(?:['\")\d])\s*--\s*$",  # SQL comment at end (require SQL context before --)
     r"(?i)#\s*$",   # MySQL comment at end
     # Alternative separators
     r"(?i)(?:select|union|exec|script)(?:%09|%0[aAdD]|%20|/\*\*/|\+)+(?:select|union|from|where|all|distinct|null|@@|concat|group_concat|information_schema|into|having|order|group|insert|update|delete|drop|exec|script|alert|prompt|confirm)\b",
