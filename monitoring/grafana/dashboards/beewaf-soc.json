@@ -249,8 +249,8 @@
           "instant": true
         }
       ],
-      "title": "REQUÊTES EN COURS (req/s)",
-      "description": "Débit moyen de requêtes sur 5 min",
+      "title": "REQU\u00caTES EN COURS (req/s)",
+      "description": "D\u00e9bit moyen de requ\u00eates sur 5 min",
       "type": "gauge"
     },
     {
@@ -425,7 +425,7 @@
       "pluginVersion": "11.2.0",
       "targets": [
         {
-          "expr": "topk(8, sum by (reason) (beewaf_blocked_total))",
+          "expr": "topk(8, sum by (reason) (beewaf_blocked_total{reason!~\"ip-blacklist|ip-disallowed|rate-limit|api-rate-limit|brute-force-blocked\"}))",
           "legendFormat": "{{reason}}",
           "refId": "A",
           "instant": true,
@@ -863,7 +863,7 @@
       "pluginVersion": "11.2.0",
       "targets": [
         {
-          "expr": "topk(6, 100 * sum by (reason) (beewaf_blocked_total) / scalar(clamp_min(sum(beewaf_blocked_total), 1)))",
+          "expr": "topk(6, 100 * sum by (reason) (beewaf_blocked_total{reason!~\"ip-blacklist|ip-disallowed|rate-limit|api-rate-limit|brute-force-blocked\"}) / scalar(clamp_min(sum(beewaf_blocked_total{reason!~\"ip-blacklist|ip-disallowed|rate-limit|api-rate-limit|brute-force-blocked\"}), 1)))",
           "legendFormat": "{{reason}}",
           "refId": "A",
           "instant": true,
@@ -1452,12 +1452,12 @@
                     "type": "value",
                     "options": {
                       "0": {
-                        "color": "orange",
-                        "text": "non configur\u00e9"
+                        "color": "red",
+                        "text": "down"
                       },
                       "1": {
                         "color": "green",
-                        "text": "configur\u00e9"
+                        "text": "actif (in-memory)"
                       }
                     }
                   }
@@ -1477,6 +1477,10 @@
                   {
                     "type": "value",
                     "options": {
+                      "-1": {
+                        "color": "text",
+                        "text": "non requis"
+                      },
                       "0": {
                         "color": "orange",
                         "text": "manquant"
@@ -1535,13 +1539,13 @@
           "instant": true
         },
         {
-          "expr": "vector(0)",
+          "expr": "clamp_max(sum(up{job=~\"beewaf.*\"}), 1)",
           "legendFormat": "Rate limiter",
           "refId": "D",
           "instant": true
         },
         {
-          "expr": "vector(0)",
+          "expr": "vector(-1)",
           "legendFormat": "Redis state",
           "refId": "E",
           "instant": true

@@ -492,8 +492,8 @@ async def waf_middleware(request: Request, call_next):
         )
 
     # Check IP blocklist (auto-blocked attackers — DDoS / rate abuse)
-    MODULE_HITS_TOTAL.labels(module="ip-blacklist").inc()
     if ip_blocklist.is_blocked(client):
+        MODULE_HITS_TOTAL.labels(module="ip-blacklist").inc()
         log.warning(
             "Blocked IP attempt",
             extra={
