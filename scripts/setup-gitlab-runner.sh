@@ -8,7 +8,7 @@
 # Prerequisites:
 #   - Docker installed (already present on K8s nodes)
 #   - kubectl access (already present on masters)
-#   - Harbor access (depot.dpc.com.tn:8443)
+#   - Harbor access (depot.dpc.com.tn)
 #
 # After this, every `git push` to GitLab will trigger the pipeline
 # automatically — build, test, push to Harbor, deploy to K8s.

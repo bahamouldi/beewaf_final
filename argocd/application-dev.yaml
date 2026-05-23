@@ -2,7 +2,7 @@
 # ArgoCD — Application BeeWAF (Environnement DEV)
 # =============================================================================
 # Watches GitLab DPC repo (develop branch) and auto-syncs k8s/ manifests.
-# Harbor Registry: depot.dpc.com.tn:8443/dev/beewaf
+# Harbor Registry: depot.dpc.com.tn/dev/beewaf
 # =============================================================================
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -52,6 +52,6 @@ spec:
     - name: Environment
       value: "Development"
     - name: Registry
-      value: "depot.dpc.com.tn:8443/dev/beewaf"
+      value: "depot.dpc.com.tn/dev/beewaf"
     - name: GitLab
       value: "https://gitlab.dpc.com.tn/DPCProject/beewaf"

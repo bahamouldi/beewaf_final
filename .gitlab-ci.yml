@@ -23,7 +23,7 @@ stages:
   - verify
 
 variables:
-  HARBOR_REGISTRY: "depot.dpc.com.tn:8443"
+  HARBOR_REGISTRY: "depot.dpc.com.tn"
   HARBOR_PROJECT: "dev"
   IMAGE_NAME: "beewaf"
   K8S_NAMESPACE: "beewaf"

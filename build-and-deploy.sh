@@ -11,7 +11,7 @@
 set -e
 
 PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
-HARBOR_REGISTRY="depot.dpc.com.tn:8443"
+HARBOR_REGISTRY="depot.dpc.com.tn"
 HARBOR_PROJECT="dev"
 IMAGE_NAME="beewaf"
 
