@@ -5,4 +5,4 @@ RUN apt-get update && apt-get install -y libclamav-dev clamav clamav-daemon && \
     pip install --no-cache-dir -r requirements.txt
 COPY . /app
 ENV PYTHONUNBUFFERED=1
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-server-header", "--no-date-header"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-server-header", "--no-date-header", "--timeout-keep-alive", "5", "--h11-max-incomplete-event-size", "8192"]

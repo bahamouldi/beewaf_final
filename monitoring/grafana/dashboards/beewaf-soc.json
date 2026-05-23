@@ -999,19 +999,19 @@
       "pluginVersion": "11.2.0",
       "targets": [
         {
-          "expr": "histogram_quantile(0.50, sum by (le) (rate(beewaf_request_latency_seconds_bucket[$__rate_interval])))",
+          "expr": "histogram_quantile(0.50, sum by (le) (increase(beewaf_request_latency_seconds_bucket[$__range])))",
           "legendFormat": "P50",
           "refId": "A",
           "instant": true
         },
         {
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(beewaf_request_latency_seconds_bucket[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (increase(beewaf_request_latency_seconds_bucket[$__range])))",
           "legendFormat": "P95",
           "refId": "B",
           "instant": true
         },
         {
-          "expr": "histogram_quantile(0.99, sum by (le) (rate(beewaf_request_latency_seconds_bucket[$__rate_interval])))",
+          "expr": "histogram_quantile(0.99, sum by (le) (increase(beewaf_request_latency_seconds_bucket[$__range])))",
           "legendFormat": "P99",
           "refId": "C",
           "instant": true

@@ -259,9 +259,40 @@ async def verify_api_key(api_key: str = Depends(api_key_header)):
     return api_key
 
 
+async def _ddos_stale_checker():
+    """Background task: detect and kill slow/stale connections every 10s."""
+    while True:
+        await asyncio.sleep(10)
+        try:
+            engine = ddos_protection.get_engine()
+            alerts = engine.slow_detector.check_stale()
+            for alert in alerts:
+                ip = alert.get("ip", "unknown")
+                phase = alert.get("phase", "unknown")
+                idle = alert.get("idle_seconds", 0)
+                log.warning(
+                    "Slow/stale connection detected and killed",
+                    extra={
+                        "event": "blocked",
+                        "client_ip": ip,
+                        "reason": f"ddos_slow_{phase}",
+                        "idle_seconds": idle,
+                        "method": "GET",
+                        "path": "/",
+                        "status_code": 429,
+                    },
+                )
+                engine._escalate(ip, f"slow_{phase}")
+                BLOCKED_TOTAL.labels(reason="ddos-protection").inc()
+        except Exception:
+            pass
+
+
 @app.on_event("startup")
-def startup_event():
+async def startup_event():
     log.info("Startup: initializing ML models")
+    # Start background DDoS stale connection checker
+    asyncio.create_task(_ddos_stale_checker())
 
     # Load advanced ML engine (3-model ensemble — the only supported mode)
     if ML_MODE == "advanced":

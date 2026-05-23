@@ -12,6 +12,10 @@ metadata:
     # Timeouts allongés pour /api/ml/train-csic (~50s) et /api/route-registry/scrape*
     nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+    # === Anti-Slowloris / Slow DDoS (timeouts set via ConfigMap) ===
+    nginx.ingress.kubernetes.io/limit-rps: "20"
+    nginx.ingress.kubernetes.io/limit-burst-multiplier: "2"
+    nginx.ingress.kubernetes.io/limit-connections: "50"
 spec:
   ingressClassName: nginx
   tls:
